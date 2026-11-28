@@ -1,0 +1,23 @@
+name: Fixed Supply Co-op
+description: Swaps trade_row for a fixed supply market so every card type is continuously available while copies remain.
+num_players: 2
+starting_team_hp: 30
+team_hp_per_player: 10
+max_team_hp: 60
+hand_size: 5
+max_rounds: 25
+max_actions_per_turn: 60
+max_threat: 12
+
+economy_module: play_whole_hand
+economy_params: {}
+
+market_module: fixed_supply
+market_params: {}
+
+cycling_module: standard_reshuffle
+turn_order_module: sequential
+
+coop_module: direct_assist
+coop_params:
+  cross_player_faction_synergy: true

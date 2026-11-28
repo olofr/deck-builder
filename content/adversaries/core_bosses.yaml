@@ -1,0 +1,86 @@
+name: Core Adversaries
+version: 0.1.0
+adversaries:
+  - id: sentinel_alpha
+    name: Sentinel Alpha
+    base_hp: 40
+    hp_per_player: 35
+    escalation_interval: 3
+    escalation_damage: 1
+    clutter_card_id: clutter
+    intents:
+      - id: pulse_barrage
+        name: Pulse Barrage
+        effects:
+          - kind: attack_team
+            amount: 6
+      - id: system_interference
+        name: System Interference
+        effects:
+          - kind: attack_team
+            amount: 4
+          - kind: add_clutter
+            amount: 1
+      - id: siege_breaker
+        name: Siege Breaker
+        effects:
+          - kind: destroy_base
+            amount: 6
+          - kind: raise_threat
+            amount: 1
+      - id: market_disruption
+        name: Market Disruption
+        effects:
+          - kind: attack_team
+            amount: 5
+          - kind: wipe_market
+            amount: 2
+      - id: core_overdrive
+        name: Core Overdrive
+        effects:
+          - kind: attack_team
+            amount: 8
+          - kind: raise_threat
+            amount: 1
+
+  - id: dread_engine
+    name: Dread Engine (Hard)
+    base_hp: 55
+    hp_per_player: 40
+    escalation_interval: 2
+    escalation_damage: 1
+    clutter_card_id: clutter
+    intents:
+      - id: heavy_salvo
+        name: Heavy Salvo
+        effects:
+          - kind: attack_team
+            amount: 8
+      - id: corrupt_feed
+        name: Corrupt Feed
+        effects:
+          - kind: attack_team
+            amount: 5
+          - kind: add_clutter
+            amount: 1
+          - kind: raise_threat
+            amount: 1
+      - id: bastion_crusher
+        name: Bastion Crusher
+        effects:
+          - kind: destroy_base
+            amount: 8
+      - id: repair_cycle
+        name: Repair Cycle
+        effects:
+          - kind: heal_self
+            amount: 6
+          - kind: attack_team
+            amount: 5
+      - id: total_escalation
+        name: Total Escalation
+        effects:
+          - kind: attack_team
+            amount: 9
+          - kind: raise_threat
+            amount: 2
