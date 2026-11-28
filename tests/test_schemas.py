@@ -1,0 +1,64 @@
+"""Tests for YAML content schemas, validation rules, and tuning overrides."""
+
+from __future__ import annotations
+
+import pytest
+from pydantic import ValidationError
+
+from deck_builder.content.loader import (
+    apply_card_overrides,
+    load_adversary_set,
+    load_bundle,
+    load_card_set,
+    load_ruleset,
+)
+from deck_builder.schemas import CardDef, CardSetDef, CardType, Faction
+
+
+def test_load_default_content_packs() -> None:
+    card_set = load_card_set()
+    adv_set = load_adversary_set()
+    ruleset = load_ruleset("baseline_coop")
+
+    assert len(card_set.cards) >= 20
+    assert card_set.always_available_card_id == "basic_trader"
+    assert sum(card_set.starter_deck.values()) == 10
+    assert len(adv_set.adversaries) >= 2
+    assert ruleset.economy_module == "play_whole_hand"
+    assert ruleset.market_module == "trade_row"
+
+
+def test_card_type_defense_validation() -> None:
+    with pytest.raises(ValidationError):
+        CardDef(id="bad_base", name="Bad Base", card_type=CardType.BASE, defense=0)
+    with pytest.raises(ValidationError):
+        CardDef(id="bad_action", name="Bad Action", card_type=CardType.ACTION, defense=3)
+
+
+def test_card_set_rejects_unknown_starter_reference() -> None:
+    with pytest.raises(ValidationError):
+        CardSetDef(
+            name="Bad",
+            starter_deck={"missing_card": 5},
+            cards=[CardDef(id="real_card", name="Real", faction=Faction.NEUTRAL)],
+        )
+
+
+def test_apply_card_overrides_changes_cost_and_effect() -> None:
+    base = load_card_set()
+    modified = apply_card_overrides(
+        base,
+        ["offense_skirmish:cost=3", "offense_skirmish:primary.0=5", "offense_skirmish:ally.0=4"],
+    )
+    skirmish = modified.by_id()["offense_skirmish"]
+    assert skirmish.cost == 3
+    assert skirmish.primary_effects[0].amount == 5
+    assert skirmish.ally_effects[0].amount == 4
+
+
+def test_content_hash_changes_with_overrides() -> None:
+    b1 = load_bundle(ruleset="baseline_coop")
+    b2 = load_bundle(ruleset="baseline_coop")
+    b3 = load_bundle(ruleset="baseline_coop", overrides=["offense_skirmish:cost=2"])
+    assert b1.content_hash == b2.content_hash
+    assert b1.content_hash != b3.content_hash

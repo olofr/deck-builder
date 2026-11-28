@@ -1,0 +1,24 @@
+name: Baseline Co-op (Play-Whole-Hand + Trade Row)
+description: Play-whole-hand economy, 5-slot rotating trade row + Basic Trader, standard reshuffle, sequential turns, direct co-op assists + cross-player faction synergy.
+num_players: 2
+starting_team_hp: 30
+team_hp_per_player: 10
+max_team_hp: 60
+hand_size: 5
+max_rounds: 25
+max_actions_per_turn: 60
+max_threat: 12
+
+economy_module: play_whole_hand
+economy_params: {}
+
+market_module: trade_row
+market_params:
+  row_size: 5
+
+cycling_module: standard_reshuffle
+turn_order_module: sequential
+
+coop_module: direct_assist
+coop_params:
+  cross_player_faction_synergy: true

@@ -1,1 +1,5 @@
-"""Click CLI entrypoint (`decksim`) for simulation, tuning, replay, and interactive play."""
+"""CLI package."""
+
+from deck_builder.cli.main import cli
+
+__all__ = ["cli"]

@@ -1,0 +1,153 @@
+"""Content loading, validation, overrides, and deterministic content hashing."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+from dataclasses import dataclass
+from pathlib import Path
+
+import yaml
+
+from deck_builder.schemas import AdversaryDef, AdversarySetDef, CardSetDef, RulesetConfig
+
+DEFAULT_CONTENT_DIR = Path(__file__).resolve().parents[3] / "content"
+
+
+@dataclass(frozen=True)
+class ContentBundle:
+    """Validated bundle of cards, adversary, and ruleset ready for simulation."""
+
+    card_set: CardSetDef
+    adversary: AdversaryDef
+    ruleset: RulesetConfig
+    content_hash: str
+
+
+def _load_yaml(path: Path) -> dict:
+    with path.open("r", encoding="utf-8") as f:
+        data = yaml.safe_load(f)
+    if not isinstance(data, dict):
+        raise ValueError(f"Expected YAML mapping in {path}")
+    return data
+
+
+def load_card_set(path: Path | None = None) -> CardSetDef:
+    target = path or (DEFAULT_CONTENT_DIR / "cards" / "core_set.yaml")
+    return CardSetDef.model_validate(_load_yaml(target))
+
+
+def load_adversary_set(path: Path | None = None) -> AdversarySetDef:
+    target = path or (DEFAULT_CONTENT_DIR / "adversaries" / "core_bosses.yaml")
+    return AdversarySetDef.model_validate(_load_yaml(target))
+
+
+def load_ruleset(path_or_name: str | Path | None = None) -> RulesetConfig:
+    if path_or_name is None:
+        target = DEFAULT_CONTENT_DIR / "rulesets" / "baseline_coop.yaml"
+    else:
+        candidate = Path(path_or_name)
+        if candidate.exists():
+            target = candidate
+        else:
+            name = str(path_or_name)
+            if not name.endswith(".yaml"):
+                name = f"{name}.yaml"
+            target = DEFAULT_CONTENT_DIR / "rulesets" / name
+    return RulesetConfig.model_validate(_load_yaml(target))
+
+
+def compute_content_hash(
+    card_set: CardSetDef, adversary: AdversaryDef, ruleset: RulesetConfig
+) -> str:
+    payload = {
+        "card_set": card_set.model_dump(mode="json"),
+        "adversary": adversary.model_dump(mode="json"),
+        "ruleset": ruleset.model_dump(mode="json"),
+    }
+    raw = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    return hashlib.sha256(raw).hexdigest()[:12]
+
+
+def apply_card_overrides(card_set: CardSetDef, overrides: list[str]) -> CardSetDef:
+    """Apply inline tuning overrides like 'offense_skirmish:cost=2' or 'offense_skirmish:primary.0=4'.
+
+    Supported fields:
+      - cost=<int>
+      - play_cost=<int>
+      - defense=<int>
+      - copies_in_market=<int>
+      - primary.<idx>=<int>   (sets amount of primary_effects[idx])
+      - ally.<idx>=<int>      (sets amount of ally_effects[idx])
+      - scrap.<idx>=<int>     (sets amount of scrap_effects[idx])
+    """
+    if not overrides:
+        return card_set
+    data = card_set.model_dump(mode="python")
+    cards_by_id = {c["id"]: c for c in data["cards"]}
+
+    for spec in overrides:
+        if ":" not in spec or "=" not in spec:
+            raise ValueError(f"Invalid override '{spec}'. Expected '<card_id>:<field>=<int>'")
+        card_id, expr = spec.split(":", 1)
+        field, raw_val = expr.split("=", 1)
+        if card_id not in cards_by_id:
+            raise ValueError(f"Override references unknown card_id '{card_id}'")
+        val = int(raw_val)
+        card = cards_by_id[card_id]
+
+        if field in ("cost", "play_cost", "defense", "copies_in_market"):
+            card[field] = val
+        elif field.startswith(("primary.", "ally.", "scrap.")):
+            group, idx_str = field.split(".", 1)
+            key = f"{group}_effects"
+            idx = int(idx_str)
+            if idx < 0 or idx >= len(card[key]):
+                raise ValueError(f"Override index out of range: {spec}")
+            card[key][idx]["amount"] = val
+        else:
+            raise ValueError(f"Unsupported override field '{field}' in '{spec}'")
+
+    return CardSetDef.model_validate(data)
+
+
+def load_bundle(
+    cards_path: Path | None = None,
+    adversaries_path: Path | None = None,
+    adversary_id: str | None = None,
+    ruleset: str | Path | None = None,
+    num_players: int | None = None,
+    overrides: list[str] | None = None,
+) -> ContentBundle:
+    card_set = load_card_set(cards_path)
+    if overrides:
+        card_set = apply_card_overrides(card_set, overrides)
+
+    adv_set = load_adversary_set(adversaries_path)
+    if adversary_id is None:
+        adversary = adv_set.adversaries[0]
+    else:
+        by_id = adv_set.by_id()
+        if adversary_id not in by_id:
+            raise ValueError(
+                f"Unknown adversary '{adversary_id}'. Available: {', '.join(by_id.keys())}"
+            )
+        adversary = by_id[adversary_id]
+
+    if adversary.clutter_card_id and adversary.clutter_card_id not in card_set.by_id():
+        raise ValueError(
+            f"Adversary '{adversary.id}' references unknown clutter card "
+            f"'{adversary.clutter_card_id}'"
+        )
+
+    ruleset_cfg = load_ruleset(ruleset)
+    if num_players is not None:
+        ruleset_cfg = ruleset_cfg.model_copy(update={"num_players": num_players})
+
+    content_hash = compute_content_hash(card_set, adversary, ruleset_cfg)
+    return ContentBundle(
+        card_set=card_set,
+        adversary=adversary,
+        ruleset=ruleset_cfg,
+        content_hash=content_hash,
+    )

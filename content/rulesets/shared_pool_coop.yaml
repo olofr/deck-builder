@@ -1,0 +1,25 @@
+name: Shared Pool + No-Shuffle Co-op
+description: Enables shared team Trade banking, no-shuffle discard stacking, and a randomized turn-order deck each round.
+num_players: 2
+starting_team_hp: 30
+team_hp_per_player: 10
+max_team_hp: 60
+hand_size: 5
+max_rounds: 25
+max_actions_per_turn: 60
+max_threat: 12
+
+economy_module: play_whole_hand
+economy_params: {}
+
+market_module: trade_row
+market_params:
+  row_size: 5
+
+cycling_module: no_shuffle_stack
+turn_order_module: turn_order_deck
+
+coop_module: shared_pool
+coop_params:
+  cross_player_faction_synergy: true
+  max_shared_trade: 8
