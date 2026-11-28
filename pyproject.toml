@@ -1,0 +1,44 @@
+[build-system]
+requires = ["hatchling>=1.24"]
+build-backend = "hatchling.build"
+
+[project]
+name = "deck-builder"
+version = "0.1.0"
+description = "Modular collaborative deck-builder game engine and headless balance-simulation workbench"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "click>=8.1",
+    "pydantic>=2.8",
+    "pyyaml>=6.0",
+    "rich>=13.7",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+    "ruff>=0.6",
+]
+analytics = [
+    "polars>=1.0",
+    "jupyter>=1.0",
+]
+
+[project.scripts]
+decksim = "deck_builder.cli.main:cli"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/deck_builder"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+ignore = ["E501"]
