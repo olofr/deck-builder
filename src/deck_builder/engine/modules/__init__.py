@@ -1,1 +1,21 @@
-"""Swappable rule modules: economy, market, cycling, turn order, and co-op interaction."""
+"""Swappable rule modules package."""
+
+from deck_builder.engine.modules.registry import (
+    COOP_REGISTRY,
+    CYCLING_REGISTRY,
+    ECONOMY_REGISTRY,
+    MARKET_REGISTRY,
+    TURN_ORDER_REGISTRY,
+    ModuleSet,
+    resolve_modules,
+)
+
+__all__ = [
+    "COOP_REGISTRY",
+    "CYCLING_REGISTRY",
+    "ECONOMY_REGISTRY",
+    "MARKET_REGISTRY",
+    "TURN_ORDER_REGISTRY",
+    "ModuleSet",
+    "resolve_modules",
+]

@@ -1,0 +1,420 @@
+name: Core Abstract Set
+version: 0.1.0
+always_available_card_id: basic_trader
+starter_deck:
+  starter_trade: 7
+  starter_attack: 2
+  starter_assist: 1
+
+cards:
+  # --- Neutral (Starters / Always-Available Basic / Clutter) ---
+  - id: starter_trade
+    name: Starter Trade
+    faction: neutral
+    card_type: action
+    cost: 0
+    play_cost: 0
+    tags: [starter, economy]
+    primary_effects:
+      - kind: gain_trade
+        amount: 1
+
+  - id: starter_attack
+    name: Starter Attack
+    faction: neutral
+    card_type: action
+    cost: 0
+    play_cost: 1
+    tags: [starter, attack]
+    primary_effects:
+      - kind: gain_combat
+        amount: 1
+
+  - id: starter_assist
+    name: Starter Assist
+    faction: neutral
+    card_type: action
+    cost: 0
+    play_cost: 1
+    tags: [starter, assist, defense]
+    primary_effects:
+      - kind: gain_shield
+        amount: 1
+      - kind: ally_trade
+        amount: 1
+        target: ally
+
+  - id: basic_trader
+    name: Basic Trader
+    faction: neutral
+    card_type: action
+    cost: 2
+    play_cost: 1
+    copies_in_market: 0
+    tags: [basic, economy, scrap]
+    primary_effects:
+      - kind: gain_trade
+        amount: 2
+    scrap_effects:
+      - kind: gain_combat
+        amount: 2
+
+  - id: clutter
+    name: Clutter
+    faction: neutral
+    card_type: clutter
+    cost: 0
+    play_cost: 1
+    copies_in_market: 0
+    tags: [clutter]
+    primary_effects: []
+
+  # --- Offense (Combat / Burst / Offensive Bases) ---
+  - id: offense_skirmish
+    name: Offense Skirmish
+    faction: offense
+    card_type: action
+    cost: 1
+    play_cost: 1
+    copies_in_market: 3
+    tags: [attack]
+    primary_effects:
+      - kind: gain_combat
+        amount: 3
+    ally_effects:
+      - kind: gain_combat
+        amount: 2
+
+  - id: offense_assault
+    name: Offense Assault
+    faction: offense
+    card_type: action
+    cost: 3
+    play_cost: 1
+    copies_in_market: 3
+    tags: [attack, economy, scrap]
+    primary_effects:
+      - kind: gain_combat
+        amount: 4
+      - kind: gain_trade
+        amount: 1
+    ally_effects:
+      - kind: gain_combat
+        amount: 2
+    scrap_effects:
+      - kind: gain_combat
+        amount: 2
+
+  - id: offense_turret
+    name: Offense Turret
+    faction: offense
+    card_type: base
+    cost: 4
+    play_cost: 2
+    defense: 4
+    copies_in_market: 2
+    tags: [base, attack]
+    primary_effects:
+      - kind: gain_combat
+        amount: 3
+    ally_effects:
+      - kind: gain_combat
+        amount: 2
+
+  - id: offense_breaker
+    name: Offense Breaker
+    faction: offense
+    card_type: action
+    cost: 5
+    play_cost: 2
+    copies_in_market: 2
+    tags: [attack, draw]
+    primary_effects:
+      - kind: gain_combat
+        amount: 7
+    ally_effects:
+      - kind: draw
+        amount: 1
+
+  - id: offense_finisher
+    name: Offense Finisher
+    faction: offense
+    card_type: action
+    cost: 7
+    play_cost: 3
+    copies_in_market: 1
+    tags: [attack, assist, finisher]
+    primary_effects:
+      - kind: gain_combat
+        amount: 9
+      - kind: ally_combat
+        amount: 2
+        target: ally
+    ally_effects:
+      - kind: draw
+        amount: 1
+
+  # --- Economy (Trade / Ramp / Shared Pool) ---
+  - id: economy_yield
+    name: Economy Yield
+    faction: economy
+    card_type: action
+    cost: 1
+    play_cost: 0
+    copies_in_market: 3
+    tags: [economy, scrap]
+    primary_effects:
+      - kind: gain_trade
+        amount: 2
+    ally_effects:
+      - kind: gain_trade
+        amount: 2
+    scrap_effects:
+      - kind: gain_combat
+        amount: 2
+
+  - id: economy_grant
+    name: Economy Grant
+    faction: economy
+    card_type: action
+    cost: 3
+    play_cost: 1
+    copies_in_market: 3
+    tags: [economy, assist]
+    primary_effects:
+      - kind: gain_trade
+        amount: 3
+      - kind: ally_trade
+        amount: 1
+        target: ally
+    ally_effects:
+      - kind: gain_combat
+        amount: 2
+
+  - id: economy_bank
+    name: Economy Bank
+    faction: economy
+    card_type: base
+    cost: 4
+    play_cost: 2
+    defense: 5
+    copies_in_market: 2
+    tags: [base, economy, pool]
+    primary_effects:
+      - kind: gain_trade
+        amount: 2
+      - kind: contribute_trade_pool
+        amount: 1
+        target: team
+    ally_effects:
+      - kind: gain_shield
+        amount: 2
+
+  - id: economy_engine
+    name: Economy Engine
+    faction: economy
+    card_type: action
+    cost: 6
+    play_cost: 2
+    copies_in_market: 2
+    tags: [economy, attack, assist]
+    primary_effects:
+      - kind: gain_trade
+        amount: 4
+      - kind: gain_combat
+        amount: 4
+    ally_effects:
+      - kind: ally_trade
+        amount: 2
+        target: ally
+
+  # --- Utility (Draw / Deck Thinning / Threat Control) ---
+  - id: utility_purge
+    name: Utility Purge
+    faction: utility
+    card_type: action
+    cost: 2
+    play_cost: 1
+    copies_in_market: 3
+    tags: [economy, thin]
+    primary_effects:
+      - kind: gain_trade
+        amount: 1
+      - kind: scrap_hand_or_discard
+        amount: 1
+    ally_effects:
+      - kind: gain_combat
+        amount: 2
+
+  - id: utility_sift
+    name: Utility Sift
+    faction: utility
+    card_type: action
+    cost: 3
+    play_cost: 1
+    copies_in_market: 3
+    tags: [attack, thin, draw]
+    primary_effects:
+      - kind: gain_combat
+        amount: 2
+      - kind: scrap_hand_or_discard
+        amount: 1
+    ally_effects:
+      - kind: draw
+        amount: 1
+
+  - id: utility_relay
+    name: Utility Relay
+    faction: utility
+    card_type: action
+    cost: 4
+    play_cost: 1
+    copies_in_market: 2
+    tags: [draw, assist, threat, scrap]
+    primary_effects:
+      - kind: draw
+        amount: 1
+      - kind: ally_draw
+        amount: 1
+        target: ally
+    ally_effects:
+      - kind: reduce_threat
+        amount: 1
+        target: adversary
+    scrap_effects:
+      - kind: gain_combat
+        amount: 3
+
+  - id: utility_hub
+    name: Utility Hub
+    faction: utility
+    card_type: base
+    cost: 5
+    play_cost: 2
+    defense: 4
+    copies_in_market: 2
+    tags: [base, draw, thin]
+    primary_effects:
+      - kind: draw
+        amount: 1
+    ally_effects:
+      - kind: scrap_hand_or_discard
+        amount: 1
+
+  - id: utility_surge
+    name: Utility Surge
+    faction: utility
+    card_type: action
+    cost: 6
+    play_cost: 2
+    copies_in_market: 1
+    tags: [attack, draw, thin, assist]
+    primary_effects:
+      - kind: gain_combat
+        amount: 4
+      - kind: draw
+        amount: 2
+      - kind: scrap_hand_or_discard
+        amount: 1
+    ally_effects:
+      - kind: ally_draw
+        amount: 1
+        target: ally
+
+  # --- Defense (Shield / Team Heal / Outposts) ---
+  - id: defense_guard
+    name: Defense Guard
+    faction: defense
+    card_type: action
+    cost: 1
+    play_cost: 1
+    copies_in_market: 3
+    tags: [defense, economy, heal]
+    primary_effects:
+      - kind: gain_shield
+        amount: 3
+      - kind: gain_trade
+        amount: 1
+    ally_effects:
+      - kind: heal_team
+        amount: 2
+        target: team
+
+  - id: defense_mend
+    name: Defense Mend
+    faction: defense
+    card_type: action
+    cost: 2
+    play_cost: 1
+    copies_in_market: 3
+    tags: [economy, heal, defense, scrap]
+    primary_effects:
+      - kind: gain_trade
+        amount: 2
+      - kind: heal_team
+        amount: 2
+        target: team
+    ally_effects:
+      - kind: gain_shield
+        amount: 3
+    scrap_effects:
+      - kind: gain_combat
+        amount: 2
+
+  - id: defense_wall
+    name: Defense Wall
+    faction: defense
+    card_type: outpost
+    cost: 3
+    play_cost: 1
+    defense: 5
+    copies_in_market: 3
+    tags: [outpost, defense, heal]
+    primary_effects:
+      - kind: gain_shield
+        amount: 2
+    ally_effects:
+      - kind: heal_team
+        amount: 2
+        target: team
+
+  - id: defense_bastion
+    name: Defense Bastion
+    faction: defense
+    card_type: outpost
+    cost: 5
+    play_cost: 2
+    defense: 6
+    copies_in_market: 2
+    tags: [outpost, heal, defense, threat]
+    primary_effects:
+      - kind: heal_team
+        amount: 3
+        target: team
+      - kind: gain_shield
+        amount: 2
+    ally_effects:
+      - kind: reduce_threat
+        amount: 1
+        target: adversary
+
+  - id: defense_counter
+    name: Defense Counter
+    faction: defense
+    card_type: action
+    cost: 5
+    play_cost: 2
+    copies_in_market: 2
+    tags: [attack, defense, assist, heal]
+    primary_effects:
+      - kind: gain_combat
+        amount: 4
+      - kind: gain_shield
+        amount: 4
+      - kind: ally_trade
+        amount: 1
+        target: ally
+    ally_effects:
+      - kind: heal_team
+        amount: 3
+        target: team

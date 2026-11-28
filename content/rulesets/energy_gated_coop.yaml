@@ -1,0 +1,25 @@
+name: Energy-Gated Co-op (Tactical Variant)
+description: Swaps play_whole_hand for an energy-gated play economy (3 Energy per turn, cards cost play_cost Energy to play).
+num_players: 2
+starting_team_hp: 35
+team_hp_per_player: 10
+max_team_hp: 65
+hand_size: 5
+max_rounds: 25
+max_actions_per_turn: 60
+max_threat: 12
+
+economy_module: energy_gated
+economy_params:
+  energy_per_turn: 3
+
+market_module: trade_row
+market_params:
+  row_size: 5
+
+cycling_module: standard_reshuffle
+turn_order_module: sequential
+
+coop_module: direct_assist
+coop_params:
+  cross_player_faction_synergy: true
