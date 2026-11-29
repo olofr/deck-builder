@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Collaborative Deck Builder — Tabletop Playtester</title>
+  <meta
+    name="description"
+    content="Interactive tabletop web UI for playing and testing modular collaborative deck-building rulesets."
+  />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Navigation & Match Controls -->
+    <header class="top-bar">
+      <div class="brand-group">
+        <h1 class="brand-title">Collaborative Deck Builder</h1>
+        <div id="match-meta-bar" class="meta-strip" aria-live="polite"></div>
+      </div>
+      <div class="top-actions">
+        <label class="speed-toggle" title="Toggle AI turn pacing speed">
+          <input type="checkbox" id="fast-ai-toggle" />
+          <span>Fast AI</span>
+        </label>
+        <button id="btn-undo" class="btn btn-subtle" type="button" disabled title="Undo last action (Z)">
+          Undo <kbd>Z</kbd>
+        </button>
+        <button id="btn-restart" class="btn btn-subtle" type="button" disabled title="Restart same seed">
+          Restart Seed
+        </button>
+        <button id="btn-toggle-log" class="btn btn-subtle" type="button" aria-expanded="false" title="Toggle Event Log (L)">
+          Log <span id="log-badge" class="count-chip">0</span>
+        </button>
+        <button id="btn-new-match" class="btn btn-primary" type="button">
+          New Match
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Tabletop Workspace -->
+    <div class="workspace">
+      <main id="tabletop" class="tabletop" aria-label="Game Table">
+        <!-- Banner for AI Turn / Hotseat Handoff / Alerts -->
+        <div id="turn-banner" class="turn-banner hidden" role="status" aria-live="polite"></div>
+
+        <!-- Top Status: Adversary + Shared Team State -->
+        <section class="status-band" aria-label="Adversary and Team Status">
+          <div id="adversary-panel" class="surface-panel adversary-panel"></div>
+          <div id="team-panel" class="surface-panel team-panel"></div>
+        </section>
+
+        <!-- Center: Market Area -->
+        <section class="surface-panel market-panel" aria-label="Card Market">
+          <div class="section-header">
+            <div>
+              <h2 class="section-title">Market</h2>
+              <p id="market-subtitle" class="section-subtitle"></p>
+            </div>
+            <div id="market-meta" class="market-meta"></div>
+          </div>
+          <div id="market-cards" class="market-grid"></div>
+        </section>
+
+        <!-- Teammates & Persistent Bases Strip -->
+        <section class="teammates-section" aria-label="Players and Bases">
+          <div id="teammates-strip" class="teammates-grid"></div>
+        </section>
+
+        <!-- Bottom: Active Player Playmat -->
+        <section class="surface-panel playmat-panel" aria-label="Active Player Area">
+          <div class="playmat-header">
+            <div id="active-player-resources" class="resource-strip"></div>
+            <div id="playmat-controls" class="playmat-controls">
+              <button id="btn-withdraw-pool" class="btn btn-subtle hidden" type="button">
+                Withdraw +1 Trade
+              </button>
+              <button id="btn-deposit-pool" class="btn btn-subtle hidden" type="button">
+                Bank -1 Trade
+              </button>
+              <button id="btn-play-all" class="btn btn-secondary" type="button" disabled title="Play all unambiguous hand cards (A)">
+                Play All <kbd>A</kbd>
+              </button>
+              <button id="btn-end-turn" class="btn btn-primary" type="button" disabled title="End current turn (E)">
+                End Turn <kbd>E</kbd>
+              </button>
+            </div>
+          </div>
+
+          <div class="playmat-zones">
+            <div class="zone-block in-play-zone">
+              <div class="zone-label-row">
+                <h3 class="zone-label">In Play This Turn</h3>
+                <span id="in-play-hint" class="zone-hint"></span>
+              </div>
+              <div id="in-play-cards" class="card-row compact-row"></div>
+            </div>
+
+            <div class="zone-block hand-zone">
+              <div class="zone-label-row">
+                <h3 class="zone-label">Hand</h3>
+                <span id="hand-hint" class="zone-hint">Click a card to play</span>
+              </div>
+              <div id="hand-cards" class="card-row hand-row"></div>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <!-- Collapsible Event Log Drawer -->
+      <aside id="log-drawer" class="log-drawer hidden" aria-label="Match Event Log">
+        <div class="drawer-header">
+          <h2 class="section-title">Match Log</h2>
+          <button id="btn-close-log" class="btn btn-ghost" type="button" aria-label="Close Event Log">
+            Close
+          </button>
+        </div>
+        <ol id="event-log-list" class="event-log-list"></ol>
+      </aside>
+    </div>
+  </div>
+
+  <!-- Match Setup Modal -->
+  <div id="setup-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="setup-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <h2 id="setup-title" class="modal-title">Start Cooperative Match</h2>
+          <p class="modal-subtitle">Select a modular ruleset, adversary, and seat configuration.</p>
+        </div>
+        <button id="btn-close-setup" class="btn btn-ghost hidden" type="button">Close</button>
+      </div>
+
+      <form id="setup-form" class="setup-form">
+        <div class="field-group">
+          <label for="select-ruleset">Ruleset Preset</label>
+          <select id="select-ruleset" name="ruleset" required></select>
+          <p id="ruleset-description" class="field-help"></p>
+          <div id="ruleset-modules" class="module-tags"></div>
+        </div>
+
+        <div class="field-group">
+          <label for="select-adversary">Adversary</label>
+          <select id="select-adversary" name="adversary" required></select>
+          <p id="adversary-description" class="field-help"></p>
+        </div>
+
+        <div class="field-row">
+          <div class="field-group">
+            <label for="select-players">Total Players</label>
+            <select id="select-players" name="players">
+              <option value="1">1 Player (Solo)</option>
+              <option value="2" selected>2 Players</option>
+              <option value="3">3 Players</option>
+              <option value="4">4 Players</option>
+            </select>
+          </div>
+          <div class="field-group">
+            <label for="select-humans">Human Seats</label>
+            <select id="select-humans" name="humans">
+              <option value="1" selected>1 Human + AI</option>
+              <option value="2">2 Humans (Hotseat)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="field-row">
+          <div class="field-group">
+            <label for="select-policy">AI Teammate Policy</label>
+            <select id="select-policy" name="ai_policy"></select>
+          </div>
+          <div class="field-group">
+            <label for="input-seed">RNG Seed (optional)</label>
+            <input id="input-seed" name="seed" type="number" min="0" placeholder="Random seed" />
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button id="btn-start-match" class="btn btn-primary btn-lg" type="submit">
+            Deal Opening Hands
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Target Ally Picker Modal (for 3-4 player targeted assists) -->
+  <div id="target-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="target-title">
+    <div class="modal-card modal-compact">
+      <h2 id="target-title" class="modal-title">Choose Teammate Target</h2>
+      <p id="target-card-desc" class="modal-subtitle"></p>
+      <div id="target-options" class="target-options"></div>
+      <div class="modal-footer">
+        <button id="btn-cancel-target" class="btn btn-subtle" type="button">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Victory / Defeat Summary Modal -->
+  <div id="end-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="end-title">
+    <div class="modal-card">
+      <div id="end-badge" class="end-badge"></div>
+      <h2 id="end-title" class="modal-title">Match Complete</h2>
+      <p id="end-subtitle" class="modal-subtitle"></p>
+      <div id="end-stats" class="end-stats-grid"></div>
+      <div class="replay-box">
+        <span class="replay-label">Deterministic Seed Replay</span>
+        <code id="end-replay-cmd"></code>
+      </div>
+      <div class="modal-footer">
+        <button id="btn-end-restart" class="btn btn-secondary" type="button">Replay Same Seed</button>
+        <button id="btn-end-new" class="btn btn-primary" type="button">New Match</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast feedback -->
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script type="module" src="/static/js/app.js"></script>
+</body>
+</html>

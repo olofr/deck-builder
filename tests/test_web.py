@@ -1,0 +1,157 @@
+"""Tests for the FastAPI web tabletop backend, session lifecycle, Undo, and AI stepping."""
+
+from __future__ import annotations
+
+import pytest
+from fastapi.testclient import TestClient
+
+from deck_builder.web import create_app
+
+
+@pytest.fixture()
+def client() -> TestClient:
+    return TestClient(create_app())
+
+
+def test_static_assets_and_catalog(client: TestClient) -> None:
+    res_html = client.get("/")
+    assert res_html.status_code == 200
+    assert "Collaborative Deck Builder" in res_html.text
+
+    assert client.get("/static/styles.css").status_code == 200
+    assert client.get("/static/js/app.js").status_code == 200
+
+    res_cat = client.get("/api/catalog")
+    assert res_cat.status_code == 200
+    cat = res_cat.json()
+    ruleset_ids = {r["id"] for r in cat["rulesets"]}
+    assert {
+        "baseline_coop",
+        "fixed_supply_coop",
+        "shared_pool_coop",
+        "energy_gated_coop",
+    } <= ruleset_ids
+    assert "offense_skirmish" in cat["cards"]
+    assert "sentinel_alpha" in {a["id"] for a in cat["adversaries"]}
+
+
+@pytest.mark.parametrize(
+    "ruleset",
+    ["baseline_coop", "fixed_supply_coop", "shared_pool_coop", "energy_gated_coop"],
+)
+def test_match_play_and_ai_step_all_rulesets(client: TestClient, ruleset: str) -> None:
+    res = client.post(
+        "/api/matches",
+        json={
+            "ruleset": ruleset,
+            "adversary": "sentinel_alpha",
+            "players": 2,
+            "humans": 1,
+            "ai_policy": "support",
+            "seed": 42,
+        },
+    )
+    assert res.status_code == 200, res.text
+    view = res.json()
+    match_id = view["match_id"]
+
+    # If turn_order_deck started on AI, step until human turn
+    guard = 0
+    while view["status"] == "ongoing" and not view["is_human_turn"] and guard < 5:
+        view = client.post(f"/api/matches/{match_id}/step-ai").json()
+        guard += 1
+
+    assert view["status"] == "ongoing"
+    assert view["is_human_turn"] is True
+
+    # Play first legal card or play_all under play_whole_hand
+    if view["economy_module"] == "play_whole_hand" and view["can_play_all"]:
+        r_play = client.post(f"/api/matches/{match_id}/action", json={"play_all": True})
+        assert r_play.status_code == 200
+        view = r_play.json()
+    else:
+        play_act = next(a for a in view["legal_actions"] if a["action_type"] == "play_card")
+        r_play = client.post(
+            f"/api/matches/{match_id}/action", json={"action_index": play_act["index"]}
+        )
+        assert r_play.status_code == 200
+        view = r_play.json()
+
+    # End human turn
+    end_act = next(a for a in view["legal_actions"] if a["action_type"] == "end_turn")
+    r_end = client.post(f"/api/matches/{match_id}/action", json={"action_index": end_act["index"]})
+    assert r_end.status_code == 200
+    view = r_end.json()
+
+    # Step AI turn(s) back to human or terminal
+    steps = 0
+    while view["status"] == "ongoing" and not view["is_human_turn"] and steps < 5:
+        r_ai = client.post(f"/api/matches/{match_id}/step-ai")
+        assert r_ai.status_code == 200
+        view = r_ai.json()
+        steps += 1
+
+    assert view["round_num"] >= 1
+
+
+def test_deterministic_undo_and_restart_seed(client: TestClient) -> None:
+    initial = client.post(
+        "/api/matches",
+        json={"ruleset": "baseline_coop", "players": 2, "humans": 1, "seed": 7},
+    ).json()
+    match_id = initial["match_id"]
+    initial_hash = initial["stats"]["state_hash"]
+    assert initial["can_undo"] is False
+
+    # Perform play_all
+    after_play = client.post(f"/api/matches/{match_id}/action", json={"play_all": True}).json()
+    assert after_play["can_undo"] is True
+    assert after_play["stats"]["state_hash"] != initial_hash
+
+    # Undo should restore exact initial state hash
+    after_undo = client.post(f"/api/matches/{match_id}/undo").json()
+    assert after_undo["stats"]["state_hash"] == initial_hash
+    assert after_undo["can_undo"] is False
+
+    # Play, end turn, step AI, then restart seed -> exact initial hash
+    v = client.post(f"/api/matches/{match_id}/action", json={"play_all": True}).json()
+    end_act = next(a for a in v["legal_actions"] if a["action_type"] == "end_turn")
+    client.post(f"/api/matches/{match_id}/action", json={"action_index": end_act["index"]})
+    client.post(f"/api/matches/{match_id}/step-ai")
+
+    restarted = client.post(f"/api/matches/{match_id}/restart").json()
+    assert restarted["stats"]["state_hash"] == initial_hash
+    assert restarted["round_num"] == 1
+
+
+def test_hotseat_two_human_seats(client: TestClient) -> None:
+    view = client.post(
+        "/api/matches",
+        json={"ruleset": "baseline_coop", "players": 2, "humans": 2, "seed": 9},
+    ).json()
+    match_id = view["match_id"]
+    assert view["active_player_id"] == 0
+    assert view["is_human_turn"] is True
+
+    end_act = next(a for a in view["legal_actions"] if a["action_type"] == "end_turn")
+    next_view = client.post(
+        f"/api/matches/{match_id}/action", json={"action_index": end_act["index"]}
+    ).json()
+    assert next_view["active_player_id"] == 1
+    assert next_view["is_human_turn"] is True
+    assert len(next_view["players"][1]["hand"]) == 5
+
+
+def test_error_handling(client: TestClient) -> None:
+    assert client.get("/api/matches/missing").status_code == 404
+
+    view = client.post(
+        "/api/matches",
+        json={"ruleset": "energy_gated_coop", "players": 2, "humans": 1, "seed": 1},
+    ).json()
+    mid = view["match_id"]
+
+    # play_all rejected in energy_gated mode
+    assert client.post(f"/api/matches/{mid}/action", json={"play_all": True}).status_code == 400
+    # out-of-range action index rejected
+    assert client.post(f"/api/matches/{mid}/action", json={"action_index": 999}).status_code == 400
