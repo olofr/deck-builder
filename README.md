@@ -8,9 +8,9 @@ A modular **Python 3.12** collaborative (co-op) deck-building game engine paired
 ## Quickstart
 
 ```bash
-# 1. Create virtualenv and install in editable mode with dev tools
+# 1. Create virtualenv and install in editable mode with dev & web tools
 uv venv
-uv pip install -e ".[dev]"
+uv pip install -e ".[dev,web]"
 
 # 2. Validate all YAML content packs and rulesets
 .venv/bin/decksim validate
@@ -29,6 +29,9 @@ uv pip install -e ".[dev]"
 
 # 7. Play interactively in the terminal (you + an AI teammate)
 .venv/bin/decksim play --humans 1 --players 2 --ai-policy support
+
+# 8. Launch the browser-based tabletop UI (http://127.0.0.1:8000)
+.venv/bin/decksim web
 ```
 
 ## Modular Architecture

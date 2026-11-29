@@ -298,3 +298,27 @@ def cmd_play(
             title="Match Complete",
         )
     )
+
+
+@cli.command("web")
+@click.option("--host", default="127.0.0.1", help="Host interface to bind.")
+@click.option("--port", type=int, default=8000, help="Port to serve the web UI on.")
+def cmd_web(host: str, port: int) -> None:
+    """Launch the local web-based tabletop UI for playing collaborative matches."""
+    try:
+        import uvicorn
+
+        from deck_builder.web import create_app
+    except ImportError as exc:
+        raise click.ClickException(
+            "Web dependencies are not installed. Run: uv pip install -e '.[web]'"
+        ) from exc
+
+    console.print(
+        Panel(
+            f"Serving Collaborative Deck Builder web UI at [bold cyan]http://{host}:{port}[/bold cyan]\n"
+            "Press [bold]Ctrl+C[/bold] to stop.",
+            title="decksim web",
+        )
+    )
+    uvicorn.run(create_app(), host=host, port=port)
