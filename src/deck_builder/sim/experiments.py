@@ -129,12 +129,15 @@ def run_parameter_sweep(
     points: list[SweepPoint] = []
     for val in values:
         new_cards = apply_card_overrides(base_bundle.card_set, [f"{card_id}:{field}={val}"])
-        new_hash = compute_content_hash(new_cards, base_bundle.adversary, base_bundle.ruleset)
+        new_hash = compute_content_hash(
+            new_cards, base_bundle.adversary, base_bundle.ruleset, base_bundle.role_set
+        )
         bundle = ContentBundle(
             card_set=new_cards,
             adversary=base_bundle.adversary,
             ruleset=base_bundle.ruleset,
             content_hash=new_hash,
+            role_set=base_bundle.role_set,
         )
         t0 = time.perf_counter()
         results = run_batch(

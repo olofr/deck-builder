@@ -99,22 +99,19 @@ class HeuristicAgent(Agent):
         if withdraw_actions and self._should_withdraw(state, player, cards_by_id):
             return withdraw_actions[0]
 
-        # 3. Buy the highest-scoring affordable card (if above buy threshold)
+        # 3. Buy or gift the highest-scoring affordable card (if above buy threshold)
         buy_actions = [
             a
             for a in legal_actions
-            if a.action_type in (ActionType.BUY_MARKET, ActionType.BUY_ALWAYS_AVAILABLE)
+            if a.action_type
+            in (ActionType.BUY_MARKET, ActionType.BUY_ALWAYS_AVAILABLE, ActionType.BUY_FOR_ALLY)
         ]
         if buy_actions:
             best_buy = max(
                 buy_actions,
-                key=lambda a: self._score_buy(
-                    state, player, cards_by_id[a.card_id or ""], cards_by_id
-                ),
+                key=lambda a: self._score_buy_action(state, player, a, cards_by_id),
             )
-            best_score = self._score_buy(
-                state, player, cards_by_id[best_buy.card_id or ""], cards_by_id
-            )
+            best_score = self._score_buy_action(state, player, best_buy, cards_by_id)
             if best_score >= self.weights.buy_threshold:
                 return best_buy
 
@@ -189,6 +186,20 @@ class HeuristicAgent(Agent):
             score = score / (0.6 + 0.4 * cdef.play_cost)
         return score
 
+    def _score_buy_action(
+        self,
+        state: GameState,
+        buyer: PlayerState,
+        action: Action,
+        cards_by_id: dict[str, CardDef],
+    ) -> float:
+        cdef = cards_by_id[action.card_id or ""]
+        if action.action_type == ActionType.BUY_FOR_ALLY and action.target_player is not None:
+            recipient = state.players[action.target_player]
+            # Gift when the card fits the teammate's deck/role meaningfully better than buyer's
+            return self._score_buy(state, recipient, cdef, cards_by_id) - 0.35
+        return self._score_buy(state, buyer, cdef, cards_by_id)
+
     def _score_buy(
         self,
         state: GameState,
@@ -209,6 +220,16 @@ class HeuristicAgent(Agent):
             synergy_prob = min(0.85, 0.22 * same_faction)
             ally_val = sum(self._score_effect(state, e, is_early) for e in cdef.ally_effects)
             val += ally_val * synergy_prob + (w.faction_synergy_bonus if same_faction >= 2 else 0.0)
+
+        # Reward aligning purchases with the player's assigned asymmetric role specialization
+        role_faction_map = {
+            "role_striker": Faction.OFFENSE,
+            "role_quartermaster": Faction.ECONOMY,
+            "role_tactician": Faction.UTILITY,
+            "role_guardian": Faction.DEFENSE,
+        }
+        if player.role_id and role_faction_map.get(player.role_id) == cdef.faction:
+            val += 1.4
 
         if cdef.scrap_effects:
             val += 0.35 * sum(self._score_effect(state, e, False) for e in cdef.scrap_effects)

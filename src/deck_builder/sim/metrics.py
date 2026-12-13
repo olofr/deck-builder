@@ -47,6 +47,8 @@ class BatchSummary(BaseModel):
     mean_win_hp: float | None
     mean_loss_adv_hp: float | None
     mean_assists_per_game: float
+    mean_gifts_per_game: float = 0.0
+    mean_role_passives_per_game: float = 0.0
     end_reasons: dict[str, int]
     cards: list[CardBalanceMetrics]
 
@@ -203,6 +205,10 @@ def summarize_batch(
         if losses
         else None,
         mean_assists_per_game=round(statistics.mean(r.telemetry.assists_given for r in results), 2),
+        mean_gifts_per_game=round(statistics.mean(r.telemetry.gifts_given for r in results), 2),
+        mean_role_passives_per_game=round(
+            statistics.mean(r.telemetry.role_passives_triggered for r in results), 2
+        ),
         end_reasons=end_reasons,
         cards=card_metrics,
     )

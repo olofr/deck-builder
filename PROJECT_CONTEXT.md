@@ -93,8 +93,8 @@ Each row represents an axis we want to experiment with by swapping a single modu
 | **Economy** | Play-whole-hand (cards generate Trade, Combat, Shield/Heal, and Assists freely) | Energy-gated play (fixed per-turn Energy budget spent via `play_cost`); persistent banked resources; multi-resource |
 | **Market** | Rotating trade row (5 face-up slots from market deck + always-available basic card) | Fixed supply piles (all card types continuously available while copies remain); post-encounter draft packs; shared team unlock tiers |
 | **Deck Cycling** | Standard reshuffle of discard into draw pile | No-shuffle stack ordering (flip discard onto draw pile preserving order); exhaust-heavy decks |
-| **Collaboration** | Direct buff/assist cards + cross-player Base faction synergy | Shared resource pool / Trade banking; card gifting/passing to ally discard; reaction cards played on allies' turns |
-| **Player Identity** | Symmetric starting decks | Asymmetric classes/roles with unique starter cards and passive abilities |
+| **Collaboration** | Direct buff/assist cards + cross-player Base faction synergy | Shared resource pool / Trade banking (`shared_pool`); market card gifting to ally discard (`card_gifting`); reaction cards played on allies' turns |
+| **Player Identity** | Symmetric starting decks (`symmetric`) | Asymmetric cooperative roles (`asymmetric_roles`: unique signature starter cards + deterministic passive triggers) |
 | **Adversary / Crisis** | Single Boss with cycling telegraphed intent deck | Multi-target enemies + locations; escalating crisis deck; deck-polluting clutter cards |
 
 ---
@@ -104,7 +104,7 @@ Each row represents an axis we want to experiment with by swapping a single modu
 ### 5.1 Agent Tiers
 - **Tier 0 — Random Valid Bot**: Picks uniformly from legal actions. Used for invariant fuzzing, crash detection, and infinite-loop checks.
 - **Tier 1 — Configurable Heuristic Bot**: Scores legal actions using parameterized weights (economy vs. tempo vs. defense vs. team assist) and buy-priority curves.
-- **Tier 2 — Role-Aware / Cooperative Heuristic Bot**: Coordinates complementary team roles (e.g., Striker + Support + Balanced) and manages shared pools.
+- **Tier 2 — Role-Aware / Cooperative Heuristic Bot**: Coordinates complementary team roles (e.g., Striker + Support + Balanced), aligns purchases with assigned role specialization, manages shared pools, and evaluates market card gifting to teammates.
 - **Tier 3 — Lookahead / Search Bot** *(future)*: Beam search or Monte Carlo tree search over short horizons to approximate high-skill human play and uncover hidden combo ceilings.
 
 ### 5.2 Key Balance Metrics
@@ -130,9 +130,9 @@ Every simulation batch outputs structured telemetry (JSON/CSV + terminal tables;
 ## 6. Locked-In Design Decisions
 
 - [x] **Tech Stack**: **Python 3.12** (`Pydantic` for schemas/validation, `PyYAML` for data files, `Click` + `Rich` for CLI/tables, `Pytest` + `Ruff` for testing/linting, lightweight `dataclass(slots=True)` in the hot simulation loop; optional `Polars`/`Jupyter` extra for notebook analysis).
-- [x] **Core Play Loop Flavor**: **Play-whole-hand trade-row baseline** (cards generate Trade + Combat + Shield/Heal + Assist, rotating 5-slot Trade Row + unlimited basic card, Faction Synergy triggers, optional Scrap abilities, and persistent Bases/Outposts) — with economy, market, cycling, turn order, and co-op layers implemented as **swappable rule modules** (including an Energy-Gated module).
+- [x] **Core Play Loop Flavor**: **Play-whole-hand trade-row baseline** (cards generate Trade + Combat + Shield/Heal + Assist, rotating 5-slot Trade Row + unlimited basic card, Faction Synergy triggers, optional Scrap abilities, and persistent Bases/Outposts) — with economy, market, cycling, turn order, co-op, and identity layers implemented as **swappable rule modules**.
 - [x] **Theme / Setting (v0.1)**: **Abstract literal placeholders** (`Starter Trade`, `Starter Attack`, `Starter Assist`, `Basic Trader`, etc. across 4 literal factions: `offense`, `economy`, `utility`, `defense`, plus `neutral` starter/basic/clutter cards) to keep tuning focused on mechanics and math.
-- [x] **First Playable Interface**: **CLI first** (`decksim play`, `decksim sim`, `decksim compare`, `decksim sweep`, `decksim replay`, `decksim validate`).
+- [x] **First Playable Interface**: **CLI first** (`decksim play`, `decksim sim`, `decksim compare`, `decksim sweep`, `decksim replay`, `decksim validate`), followed by zero-build FastAPI tabletop web UI (`decksim web`).
 
 ---
 
@@ -144,3 +144,4 @@ Every simulation batch outputs structured telemetry (JSON/CSV + terminal tables;
 | 2026-11-28 | Selected Python 3.12 stack, play-whole-hand trade-row modular baseline, abstract placeholders, and CLI-first interface | Prioritizes rapid mechanical iteration, statistical balance analysis, clean modular swapping, and zero UI overhead while validating core gameplay and simulation metrics. |
 | 2026-11-28 | Enforced self-contained mechanical vocabulary and added `GLOSSARY.md` | Keeps design docs, rulesets, and code self-contained and unambiguous without referencing existing external games. |
 | 2026-11-29 | Added zero-build FastAPI + Vanilla HTML/CSS/ES-module playable tabletop web UI (`decksim web`) | Provides tactile playtesting for solo+AI and local hotseat directly backed by `GameEngine` with zero duplicated rules or Node toolchain overhead. |
+| 2026-12-13 | Added swappable `identity_module` (`asymmetric_roles` via `content/roles/core_roles.yaml`) and `card_gifting` co-op module (`BUY_FOR_ALLY`) | Enables asymmetric team specialization and cross-player deck building while keeping `MarketModule`, `CoopModule`, and `IdentityModule` decoupled and preserving exact card UID conservation. |

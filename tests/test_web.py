@@ -30,14 +30,24 @@ def test_static_assets_and_catalog(client: TestClient) -> None:
         "fixed_supply_coop",
         "shared_pool_coop",
         "energy_gated_coop",
+        "asymmetric_roles_coop",
+        "asymmetric_gifting_coop",
     } <= ruleset_ids
+    assert len(cat["roles"]) == 4
     assert "offense_skirmish" in cat["cards"]
     assert "sentinel_alpha" in {a["id"] for a in cat["adversaries"]}
 
 
 @pytest.mark.parametrize(
     "ruleset",
-    ["baseline_coop", "fixed_supply_coop", "shared_pool_coop", "energy_gated_coop"],
+    [
+        "baseline_coop",
+        "fixed_supply_coop",
+        "shared_pool_coop",
+        "energy_gated_coop",
+        "asymmetric_roles_coop",
+        "asymmetric_gifting_coop",
+    ],
 )
 def test_match_play_and_ai_step_all_rulesets(client: TestClient, ruleset: str) -> None:
     res = client.post(
@@ -155,3 +165,38 @@ def test_error_handling(client: TestClient) -> None:
     assert client.post(f"/api/matches/{mid}/action", json={"play_all": True}).status_code == 400
     # out-of-range action index rejected
     assert client.post(f"/api/matches/{mid}/action", json={"action_index": 999}).status_code == 400
+
+
+def test_web_roles_and_card_gifting_with_undo(client: TestClient) -> None:
+    view = client.post(
+        "/api/matches",
+        json={
+            "ruleset": "asymmetric_gifting_coop",
+            "adversary": "sentinel_alpha",
+            "players": 2,
+            "humans": 1,
+            "seed": 42,
+        },
+    ).json()
+    mid = view["match_id"]
+    assert view["identity_module"] == "asymmetric_roles"
+    assert view["coop_module"] == "card_gifting"
+    assert view["players"][0]["role_name"] == "Striker"
+    assert view["players"][1]["role_name"] == "Quartermaster"
+
+    # Play opening hand so P0 has Trade to gift a market card to P1
+    after_play = client.post(f"/api/matches/{mid}/action", json={"play_all": True}).json()
+    before_gift_hash = after_play["stats"]["state_hash"]
+    gift_act = next(a for a in after_play["legal_actions"] if a["action_type"] == "buy_for_ally")
+    after_gift = client.post(
+        f"/api/matches/{mid}/action", json={"action_index": gift_act["index"]}
+    ).json()
+    assert after_gift["stats"]["gifts_given"] == 1
+    assert (
+        after_gift["players"][1]["discard_count"] == after_play["players"][1]["discard_count"] + 1
+    )
+
+    # Undo should revert the gift cleanly to the exact pre-gift state hash
+    undone = client.post(f"/api/matches/{mid}/undo").json()
+    assert undone["stats"]["state_hash"] == before_gift_hash
+    assert undone["stats"]["gifts_given"] == 0

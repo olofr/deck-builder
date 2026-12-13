@@ -1,0 +1,34 @@
+name: Asymmetric Roles + Card Gifting Co-op
+description: Combines asymmetric player roles with market card gifting so teammates can buy cards directly into an ally's discard pile to specialize decks.
+num_players: 2
+starting_team_hp: 30
+team_hp_per_player: 10
+max_team_hp: 60
+hand_size: 5
+max_rounds: 25
+max_actions_per_turn: 60
+max_threat: 12
+
+economy_module: play_whole_hand
+economy_params: {}
+
+market_module: trade_row
+market_params:
+  row_size: 5
+
+cycling_module: standard_reshuffle
+turn_order_module: sequential
+
+coop_module: card_gifting
+coop_params:
+  cross_player_faction_synergy: true
+  max_gifts_per_turn: 1
+  gift_cost_surcharge: 0
+
+identity_module: asymmetric_roles
+identity_params:
+  role_order:
+    - role_striker
+    - role_quartermaster
+    - role_tactician
+    - role_guardian

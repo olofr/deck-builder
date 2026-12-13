@@ -9,19 +9,26 @@ from pathlib import Path
 
 import yaml
 
-from deck_builder.schemas import AdversaryDef, AdversarySetDef, CardSetDef, RulesetConfig
+from deck_builder.schemas import (
+    AdversaryDef,
+    AdversarySetDef,
+    CardSetDef,
+    RoleSetDef,
+    RulesetConfig,
+)
 
 DEFAULT_CONTENT_DIR = Path(__file__).resolve().parents[3] / "content"
 
 
 @dataclass(frozen=True)
 class ContentBundle:
-    """Validated bundle of cards, adversary, and ruleset ready for simulation."""
+    """Validated bundle of cards, adversary, roles, and ruleset ready for simulation."""
 
     card_set: CardSetDef
     adversary: AdversaryDef
     ruleset: RulesetConfig
     content_hash: str
+    role_set: RoleSetDef | None = None
 
 
 def _load_yaml(path: Path) -> dict:
@@ -42,6 +49,11 @@ def load_adversary_set(path: Path | None = None) -> AdversarySetDef:
     return AdversarySetDef.model_validate(_load_yaml(target))
 
 
+def load_role_set(path: Path | None = None) -> RoleSetDef:
+    target = path or (DEFAULT_CONTENT_DIR / "roles" / "core_roles.yaml")
+    return RoleSetDef.model_validate(_load_yaml(target))
+
+
 def load_ruleset(path_or_name: str | Path | None = None) -> RulesetConfig:
     if path_or_name is None:
         target = DEFAULT_CONTENT_DIR / "rulesets" / "baseline_coop.yaml"
@@ -58,12 +70,16 @@ def load_ruleset(path_or_name: str | Path | None = None) -> RulesetConfig:
 
 
 def compute_content_hash(
-    card_set: CardSetDef, adversary: AdversaryDef, ruleset: RulesetConfig
+    card_set: CardSetDef,
+    adversary: AdversaryDef,
+    ruleset: RulesetConfig,
+    role_set: RoleSetDef | None = None,
 ) -> str:
     payload = {
         "card_set": card_set.model_dump(mode="json"),
         "adversary": adversary.model_dump(mode="json"),
         "ruleset": ruleset.model_dump(mode="json"),
+        "role_set": role_set.model_dump(mode="json") if role_set is not None else None,
     }
     raw = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
     return hashlib.sha256(raw).hexdigest()[:12]
@@ -118,11 +134,13 @@ def load_bundle(
     ruleset: str | Path | None = None,
     num_players: int | None = None,
     overrides: list[str] | None = None,
+    roles_path: Path | None = None,
 ) -> ContentBundle:
     card_set = load_card_set(cards_path)
     if overrides:
         card_set = apply_card_overrides(card_set, overrides)
 
+    cards_by_id = card_set.by_id()
     adv_set = load_adversary_set(adversaries_path)
     if adversary_id is None:
         adversary = adv_set.adversaries[0]
@@ -134,20 +152,35 @@ def load_bundle(
             )
         adversary = by_id[adversary_id]
 
-    if adversary.clutter_card_id and adversary.clutter_card_id not in card_set.by_id():
+    if adversary.clutter_card_id and adversary.clutter_card_id not in cards_by_id:
         raise ValueError(
             f"Adversary '{adversary.id}' references unknown clutter card "
             f"'{adversary.clutter_card_id}'"
         )
 
+    role_set = load_role_set(roles_path)
+    for role in role_set.roles:
+        for cid in role.starter_deck:
+            if cid not in cards_by_id:
+                raise ValueError(
+                    f"Role '{role.id}' starter_deck references unknown card_id '{cid}'"
+                )
+
     ruleset_cfg = load_ruleset(ruleset)
     if num_players is not None:
         ruleset_cfg = ruleset_cfg.model_copy(update={"num_players": num_players})
 
-    content_hash = compute_content_hash(card_set, adversary, ruleset_cfg)
+    role_order = ruleset_cfg.identity_params.get("role_order", [])
+    roles_by_id = role_set.by_id()
+    for rid in role_order:
+        if rid not in roles_by_id:
+            raise ValueError(f"Ruleset '{ruleset_cfg.name}' references unknown role_id '{rid}'")
+
+    content_hash = compute_content_hash(card_set, adversary, ruleset_cfg, role_set)
     return ContentBundle(
         card_set=card_set,
         adversary=adversary,
         ruleset=ruleset_cfg,
         content_hash=content_hash,
+        role_set=role_set,
     )

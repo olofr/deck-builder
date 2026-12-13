@@ -42,6 +42,9 @@ class PlayerState:
     pending_bonus_trade: int = 0
     pending_bonus_combat: int = 0
     actions_taken_this_turn: int = 0
+    role_id: str | None = None
+    role_passive_used_this_turn: bool = False
+    gifts_this_turn: int = 0
 
     def all_deck_card_ids(self) -> list[str]:
         return (
@@ -91,6 +94,8 @@ class GameTelemetry:
     damage_blocked_total: int = 0
     healing_done_total: int = 0
     assists_given: int = 0
+    gifts_given: int = 0
+    role_passives_triggered: int = 0
 
     def inc(self, bucket: dict[str, int], key: str, delta: int = 1) -> None:
         bucket[key] = bucket.get(key, 0) + delta
@@ -166,6 +171,9 @@ class GameState:
             "players": [
                 {
                     "id": p.player_id,
+                    "role_id": p.role_id,
+                    "role_passive_used": p.role_passive_used_this_turn,
+                    "gifts_this_turn": p.gifts_this_turn,
                     "trade": p.trade,
                     "energy": p.energy,
                     "pending_bonus_trade": p.pending_bonus_trade,

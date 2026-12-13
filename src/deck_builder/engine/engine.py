@@ -17,7 +17,8 @@ from deck_builder.engine.state import (
 )
 from deck_builder.schemas.actions import Action, ActionType
 from deck_builder.schemas.adversary import AdversaryIntentDef, IntentEffectKind
-from deck_builder.schemas.cards import CardDef, CardType, Faction
+from deck_builder.schemas.cards import CardDef, CardType, EffectDef, Faction
+from deck_builder.schemas.roles import RoleDef
 
 
 class GameEngine:
@@ -27,6 +28,9 @@ class GameEngine:
         self.bundle = bundle
         self.card_set = bundle.card_set
         self.cards_by_id: dict[str, CardDef] = bundle.card_set.by_id()
+        self.roles_by_id: dict[str, RoleDef] = (
+            bundle.role_set.by_id() if bundle.role_set is not None else {}
+        )
         self.adversary_def = bundle.adversary
         self.intents_by_id: dict[str, AdversaryIntentDef] = {
             i.id: i for i in bundle.adversary.intents
@@ -65,9 +69,15 @@ class GameEngine:
             record_log=record_log,
         )
 
+        # Assign symmetric or asymmetric player roles
+        self.modules.identity.assign_roles(state, self.bundle.role_set, self.ruleset, rng)
+
         # Build starter decks & initial hands
         for player in state.players:
-            for cid, count in self.card_set.starter_deck.items():
+            starter = self.modules.identity.starter_deck_for_player(
+                player, self.card_set, self.roles_by_id
+            )
+            for cid, count in starter.items():
                 for _ in range(count):
                     player.draw_pile.append(state.allocate_card(cid))
             rng.shuffle(player.draw_pile)
@@ -139,8 +149,14 @@ class GameEngine:
                     )
                 )
 
-        # 3. Market buys
-        actions.extend(self.modules.market.get_buy_actions(state, player, self.cards_by_id))
+        # 3. Market buys & optional co-op market gifts
+        buy_actions = self.modules.market.get_buy_actions(state, player, self.cards_by_id)
+        actions.extend(buy_actions)
+        actions.extend(
+            self.modules.coop.get_gift_actions(
+                state, player, buy_actions, self.cards_by_id, self.ruleset.coop_params
+            )
+        )
 
         # 4. Co-op module actions (e.g., shared pool deposit/withdraw)
         actions.extend(self.modules.coop.get_coop_actions(state, player, self.ruleset.coop_params))
@@ -160,7 +176,11 @@ class GameEngine:
             self._apply_play_card(state, player, action, rng)
         elif action.action_type == ActionType.ACTIVATE_SCRAP:
             self._apply_activate_scrap(state, player, action, rng)
-        elif action.action_type in (ActionType.BUY_MARKET, ActionType.BUY_ALWAYS_AVAILABLE):
+        elif action.action_type in (
+            ActionType.BUY_MARKET,
+            ActionType.BUY_ALWAYS_AVAILABLE,
+            ActionType.BUY_FOR_ALLY,
+        ):
             self._apply_buy(state, player, action, rng)
         elif action.action_type in (ActionType.DEPOSIT_TRADE, ActionType.WITHDRAW_TRADE):
             self.modules.coop.apply_coop_action(state, player, action, self.ruleset.coop_params)
@@ -192,6 +212,17 @@ class GameEngine:
             max_shared_trade=int(self.ruleset.coop_params.get("max_shared_trade", 8)),
         )
 
+    def _resolve_role_effects(
+        self,
+        state: GameState,
+        player: PlayerState,
+        effects: list[EffectDef],
+        target_player_idx: int | None,
+        rng: DeterministicRNG,
+    ) -> None:
+        ctx = self._make_effect_ctx(state, player, rng, target_player_idx)
+        resolve_effects(ctx, effects)
+
     def _apply_play_card(
         self, state: GameState, player: PlayerState, action: Action, rng: DeterministicRNG
     ) -> None:
@@ -221,6 +252,14 @@ class GameEngine:
         ctx = self._make_effect_ctx(state, player, rng, action.target_player)
         resolve_effects(ctx, cdef.primary_effects)
         self._check_ally_synergies(state, player, rng, action.target_player)
+        self.modules.identity.on_card_played(
+            state,
+            player,
+            cdef,
+            self.roles_by_id,
+            lambda st, pl, effs, tgt: self._resolve_role_effects(st, pl, effs, tgt, rng),
+            action.target_player,
+        )
         self.hooks.emit(
             state,
             GameEvent(EventType.ON_CARD_PLAYED, player_id=player.player_id, card_id=inst.card_id),
@@ -248,6 +287,55 @@ class GameEngine:
     def _apply_buy(
         self, state: GameState, player: PlayerState, action: Action, rng: DeterministicRNG
     ) -> None:
+        if action.action_type == ActionType.BUY_FOR_ALLY:
+            if (
+                action.target_player is None
+                or not (0 <= action.target_player < len(state.players))
+                or action.target_player == player.player_id
+            ):
+                raise ValueError(f"Invalid ally target for BUY_FOR_ALLY: {action}")
+            max_gifts = int(self.ruleset.coop_params.get("max_gifts_per_turn", 1))
+            if player.gifts_this_turn >= max_gifts:
+                raise ValueError("Gift limit reached for this turn")
+            surcharge = int(self.ruleset.coop_params.get("gift_cost_surcharge", 0))
+            if action.card_id is None or action.card_id not in self.cards_by_id:
+                raise ValueError(f"Unknown card_id in BUY_FOR_ALLY: {action}")
+            total_cost = self.cards_by_id[action.card_id].cost + surcharge
+            if player.trade < total_cost:
+                raise ValueError("Insufficient trade for gift purchase")
+            player.trade -= surcharge
+            market_action = Action(
+                action_type=ActionType.BUY_MARKET,
+                card_index=action.card_index,
+                card_id=action.card_id,
+            )
+            bought = self.modules.market.buy_card(
+                state, player, market_action, self.cards_by_id, rng
+            )
+            recipient = state.players[action.target_player]
+            recipient.discard_pile.append(bought)
+            player.gifts_this_turn += 1
+            state.telemetry.gifts_given += 1
+            state.telemetry.assists_given += 1
+            state.telemetry.inc(state.telemetry.card_acquired, bought.card_id)
+            state.telemetry.card_acquired_rounds.setdefault(bought.card_id, []).append(
+                state.round_num
+            )
+            state.log(
+                f"Gifts {self.cards_by_id[bought.card_id].name} to P{recipient.player_id} "
+                f"(remaining Trade={player.trade})"
+            )
+            self.hooks.emit(
+                state,
+                GameEvent(
+                    EventType.ON_CARD_ACQUIRED,
+                    player_id=recipient.player_id,
+                    card_id=bought.card_id,
+                    metadata={"gifted_by": player.player_id},
+                ),
+            )
+            return
+
         bought = self.modules.market.buy_card(state, player, action, self.cards_by_id, rng)
         player.discard_pile.append(bought)
         state.telemetry.inc(state.telemetry.card_acquired, bought.card_id)
@@ -327,9 +415,16 @@ class GameEngine:
         player.trade = player.pending_bonus_trade
         player.pending_bonus_trade = 0
         player.actions_taken_this_turn = 0
+        player.gifts_this_turn = 0
         state.turn_offered_recorded.clear()
 
         self.modules.economy.on_turn_start(state, player, self.ruleset.economy_params)
+        self.modules.identity.on_turn_start(
+            state,
+            player,
+            self.roles_by_id,
+            lambda st, pl, effs, tgt: self._resolve_role_effects(st, pl, effs, tgt, rng),
+        )
         self.hooks.emit(state, GameEvent(EventType.ON_TURN_START, player_id=player.player_id))
 
         # Apply ally-granted bonus combat

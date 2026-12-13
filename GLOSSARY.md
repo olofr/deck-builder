@@ -75,6 +75,11 @@ Cards are assigned a Faction tag that drives **Faction Synergy** triggers and or
 ### 5.5 Co-op Interaction Modules
 - **Direct Assist (`direct_assist`)**: Players cooperate through targeted card assists, shared Team HP/Shield, Outpost protection, and optional cross-player Base faction synergy. Players may withdraw from the Shared Trade Pool if a card contributes to it.
 - **Shared Resource Pool (`shared_pool`)**: Extends Direct Assist with explicit `deposit_trade` and `withdraw_trade` actions so players can bank leftover Trade into the Shared Trade Pool for teammates to spend on subsequent turns.
+- **Market Card Gifting (`card_gifting`)**: Extends Direct Assist with `buy_for_ally` actions so a player may spend their Trade to purchase a market card directly into a teammate's Discard Pile (bounded by `max_gifts_per_turn` and optional `gift_cost_surcharge`), enabling deliberate deck specialization across the team.
+
+### 5.6 Player Identity Modules
+- **Symmetric (`symmetric`)**: Every player begins with the identical starter deck defined in the card set and has no per-role passive ability.
+- **Asymmetric Roles (`asymmetric_roles`)**: Assigns each player a distinct data-driven role (`Striker`, `Quartermaster`, `Tactician`, `Guardian`) with a unique signature starter card, a preferred faction specialization, and a deterministic passive trigger (`on_turn_start` or `on_first_faction_play` once per turn).
 
 ---
 

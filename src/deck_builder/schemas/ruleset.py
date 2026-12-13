@@ -32,10 +32,13 @@ class RulesetConfig(BaseModel):
 
     turn_order_module: Literal["sequential", "turn_order_deck"] = "sequential"
 
-    coop_module: Literal["direct_assist", "shared_pool"] = "direct_assist"
+    coop_module: Literal["direct_assist", "shared_pool", "card_gifting"] = "direct_assist"
     coop_params: dict[str, Any] = Field(
         default_factory=lambda: {"cross_player_faction_synergy": True}
     )
+
+    identity_module: Literal["symmetric", "asymmetric_roles"] = "symmetric"
+    identity_params: dict[str, Any] = Field(default_factory=dict)
 
     def initial_team_hp(self) -> int:
         return min(

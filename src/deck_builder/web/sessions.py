@@ -13,6 +13,7 @@ from deck_builder.content.loader import (
     load_adversary_set,
     load_bundle,
     load_card_set,
+    load_role_set,
     load_ruleset,
 )
 from deck_builder.engine import DeterministicRNG, GameEngine, GameState
@@ -26,6 +27,7 @@ from deck_builder.web.schemas import (
     CatalogAdversaryInfo,
     CatalogIntentInfo,
     CatalogResponse,
+    CatalogRoleInfo,
     CatalogRulesetInfo,
     CreateMatchRequest,
     LegalActionView,
@@ -38,9 +40,10 @@ from deck_builder.web.schemas import (
 
 
 def build_catalog() -> CatalogResponse:
-    """Return available rulesets, adversaries, policies, and card metadata."""
+    """Return available rulesets, adversaries, roles, policies, and card metadata."""
     card_set = load_card_set()
     adv_set = load_adversary_set()
+    role_set = load_role_set()
     rulesets_dir = DEFAULT_CONTENT_DIR / "rulesets"
 
     rulesets: list[CatalogRulesetInfo] = []
@@ -56,6 +59,7 @@ def build_catalog() -> CatalogResponse:
                 cycling_module=cfg.cycling_module,
                 turn_order_module=cfg.turn_order_module,
                 coop_module=cfg.coop_module,
+                identity_module=cfg.identity_module,
                 default_players=cfg.num_players,
             )
         )
@@ -75,11 +79,23 @@ def build_catalog() -> CatalogResponse:
         for a in adv_set.adversaries
     ]
 
+    roles = [
+        CatalogRoleInfo(
+            id=r.id,
+            name=r.name,
+            description=r.description,
+            preferred_faction=r.preferred_faction.value,
+            passive_summary=r.passive_summary(),
+        )
+        for r in role_set.roles
+    ]
+
     cards = {c.id: _card_to_metadata(c) for c in card_set.cards}
 
     return CatalogResponse(
         rulesets=rulesets,
         adversaries=adversaries,
+        roles=roles,
         policies=["support", "striker", "balanced", "coop", "random"],
         cards=cards,
     )
@@ -165,6 +181,7 @@ class MatchSession:
         for p in state.players:
             is_h = self.is_player_human(p.player_id)
             show_hand = is_h and (active_pid == p.player_id or self.humans == 1)
+            role_def = engine.roles_by_id.get(p.role_id) if p.role_id else None
             players_view.append(
                 PlayerView(
                     player_id=p.player_id,
@@ -172,6 +189,12 @@ class MatchSession:
                     agent_label=f"Human P{p.player_id + 1}"
                     if is_h
                     else f"AI ({self.ai_agents[p.player_id].name})",
+                    role_id=p.role_id,
+                    role_name=role_def.name if role_def else None,
+                    role_faction=role_def.preferred_faction.value if role_def else None,
+                    role_passive=role_def.passive_summary() if role_def else None,
+                    role_passive_used=p.role_passive_used_this_turn,
+                    gifts_this_turn=p.gifts_this_turn,
                     trade=p.trade,
                     energy=p.energy,
                     pending_bonus_trade=p.pending_bonus_trade,
@@ -223,6 +246,8 @@ class MatchSession:
             damage_blocked_total=t.damage_blocked_total,
             healing_done_total=t.healing_done_total,
             assists_given=t.assists_given,
+            gifts_given=t.gifts_given,
+            role_passives_triggered=t.role_passives_triggered,
             cards_acquired_total=sum(t.card_acquired.values()),
             ally_triggers_total=sum(t.ally_triggers_fired.values()),
             state_hash=state.state_hash(),
@@ -243,6 +268,7 @@ class MatchSession:
             cycling_module=ruleset.cycling_module,
             turn_order_module=ruleset.turn_order_module,
             coop_module=ruleset.coop_module,
+            identity_module=ruleset.identity_module,
             cross_player_faction_synergy=bool(
                 ruleset.coop_params.get("cross_player_faction_synergy", True)
             ),

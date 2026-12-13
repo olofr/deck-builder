@@ -8,6 +8,7 @@ from deck_builder.content.loader import (
     load_adversary_set,
     load_bundle,
     load_card_set,
+    load_role_set,
     load_ruleset,
 )
 
@@ -19,5 +20,6 @@ __all__ = [
     "load_adversary_set",
     "load_bundle",
     "load_card_set",
+    "load_role_set",
     "load_ruleset",
 ]

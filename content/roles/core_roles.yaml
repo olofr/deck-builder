@@ -1,0 +1,62 @@
+name: Core Asymmetric Roles
+version: 0.1.0
+roles:
+  - id: role_striker
+    name: Striker
+    description: Frontline damage specialist with an Offense signature card and per-turn combat amplification.
+    preferred_faction: offense
+    starter_deck:
+      starter_trade: 6
+      starter_attack: 2
+      starter_assist: 1
+      role_focus_strike: 1
+    passive_trigger: on_first_faction_play
+    passive_faction: offense
+    passive_effects:
+      - kind: gain_combat
+        amount: 1
+
+  - id: role_quartermaster
+    name: Quartermaster
+    description: Logistics specialist who funds the team via the Shared Trade Pool and teammate trade assists.
+    preferred_faction: economy
+    starter_deck:
+      starter_trade: 6
+      starter_attack: 1
+      starter_assist: 2
+      role_supply_drop: 1
+    passive_trigger: on_turn_start
+    passive_effects:
+      - kind: contribute_trade_pool
+        amount: 1
+        target: team
+
+  - id: role_tactician
+    name: Tactician
+    description: Tempo and card-flow specialist enabling extra draws, thinning, and teammate Trade setup.
+    preferred_faction: utility
+    starter_deck:
+      starter_trade: 6
+      starter_attack: 1
+      starter_assist: 2
+      role_tactical_relay: 1
+    passive_trigger: on_first_faction_play
+    passive_faction: utility
+    passive_effects:
+      - kind: ally_trade
+        amount: 1
+        target: ally
+
+  - id: role_guardian
+    name: Guardian
+    description: Defensive anchor providing steady Team Shield every turn and durable sustain.
+    preferred_faction: defense
+    starter_deck:
+      starter_trade: 6
+      starter_attack: 1
+      starter_assist: 2
+      role_defensive_brace: 1
+    passive_trigger: on_turn_start
+    passive_effects:
+      - kind: gain_shield
+        amount: 2
