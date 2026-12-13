@@ -38,13 +38,16 @@ uv pip install -e ".[dev,web]"
 
 All game content and ruleset choices are data-driven under `content/`:
 
-- `content/cards/core_set.yaml` — Abstract cards across 4 literal factions (`offense`, `economy`, `utility`, `defense`) + `neutral` starters, supporting `primary_effects`, faction synergy (`ally_effects`), optional `scrap_effects`, and persistent `base` / `outpost` cards.
+- `content/cards/core_set.yaml` — Abstract cards across 4 literal factions (`offense`, `economy`, `utility`, `defense`) + `neutral` starters and role signature cards, supporting `primary_effects`, faction synergy (`ally_effects`), optional `scrap_effects`, and persistent `base` / `outpost` cards.
 - `content/adversaries/core_bosses.yaml` — Cooperative adversaries with cycling telegraphed intents, round/threat escalation, base sieges, market wipes, and deck clutter.
+- `content/roles/core_roles.yaml` — Asymmetric cooperative player roles (`Striker`, `Quartermaster`, `Tactician`, `Guardian`) with unique signature starter cards and passive triggers.
 - `content/rulesets/` — Swappable rule module presets:
   - `baseline_coop.yaml` (Play-Whole-Hand + 5-slot Rotating Trade Row + Standard Reshuffle + Sequential Turns + Direct Assist)
   - `fixed_supply_coop.yaml` (Fixed Supply Market with continuously available card piles)
   - `shared_pool_coop.yaml` (Shared Team Trade Pool + No-Shuffle Discard Stacking + Randomized Turn-Order Deck)
   - `energy_gated_coop.yaml` (Energy-Gated Play Economy with fixed per-turn Energy budget)
+  - `asymmetric_roles_coop.yaml` (Asymmetric player roles with signature starter cards and passive abilities)
+  - `asymmetric_gifting_coop.yaml` (Asymmetric roles + Market Card Gifting directly into teammates' discard piles)
 
 ## Running Tests & Linting
 

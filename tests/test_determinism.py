@@ -14,6 +14,8 @@ ALL_RULESETS = [
     "fixed_supply_coop",
     "shared_pool_coop",
     "energy_gated_coop",
+    "asymmetric_roles_coop",
+    "asymmetric_gifting_coop",
 ]
 
 

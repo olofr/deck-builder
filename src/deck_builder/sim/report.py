@@ -38,7 +38,9 @@ def render_summary(summary: BatchSummary, console: Console | None = None) -> Non
         f"[bold]Win Rate:[/bold] [bold cyan]{summary.win_rate * 100:.1f}%[/bold cyan] | "
         f"[bold]Rounds:[/bold] mean {summary.mean_rounds:.1f}, med {summary.median_rounds:.1f}, p90 {summary.p90_rounds:.0f}\n"
         f"[bold]Avg Win Team HP:[/bold] {hp_str} | [bold]Avg Loss Boss HP:[/bold] {adv_str} | "
-        f"[bold]Assists/Game:[/bold] {summary.mean_assists_per_game:.1f}\n"
+        f"[bold]Assists/Game:[/bold] {summary.mean_assists_per_game:.1f} | "
+        f"[bold]Gifts/Game:[/bold] {summary.mean_gifts_per_game:.1f} | "
+        f"[bold]Passives/Game:[/bold] {summary.mean_role_passives_per_game:.1f}\n"
         f"[bold]End Reasons:[/bold] {reasons} | [dim]{summary.elapsed_sec:.2f}s ({summary.games_per_sec:.0f} games/s)[/dim]"
     )
     console.print(Panel(overview, title="Simulation Summary"))

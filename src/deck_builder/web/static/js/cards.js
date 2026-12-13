@@ -34,11 +34,13 @@ export function buildCardElement(opts) {
     footerLeft = "",
     footerRight = "",
     scrapButtonLabel = "",
+    giftButtonLabel = "",
     onClick = null,
     onScrap = null,
+    onGift = null,
   } = opts;
 
-  const isButtonRoot = interactive && !onScrap;
+  const isButtonRoot = interactive && !onScrap && !onGift;
   const root = document.createElement(isButtonRoot ? "button" : "div");
   if (isButtonRoot) root.type = "button";
 
@@ -101,7 +103,7 @@ export function buildCardElement(opts) {
   root.appendChild(body);
 
   // Footer
-  if (footerLeft || footerRight || onScrap) {
+  if (footerLeft || footerRight || onScrap || onGift) {
     const footer = el("div", "card-footer");
     footer.appendChild(el("span", "", footerLeft));
     if (onScrap) {
@@ -112,6 +114,19 @@ export function buildCardElement(opts) {
         onScrap();
       });
       footer.appendChild(scrapBtn);
+    } else if (onGift) {
+      const rightGroup = el("span", "card-badges");
+      if (footerRight) {
+        rightGroup.appendChild(el("span", interactive ? "buy-cta" : "", footerRight));
+      }
+      const giftBtn = el("button", "btn btn-gift-soft", giftButtonLabel || "Gift");
+      giftBtn.type = "button";
+      giftBtn.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        onGift();
+      });
+      rightGroup.appendChild(giftBtn);
+      footer.appendChild(rightGroup);
     } else if (footerRight) {
       footer.appendChild(el("span", interactive ? "buy-cta" : "", footerRight));
     }

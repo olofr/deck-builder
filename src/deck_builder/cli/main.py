@@ -15,6 +15,7 @@ from deck_builder.content.loader import (
     load_adversary_set,
     load_bundle,
     load_card_set,
+    load_role_set,
     load_ruleset,
 )
 from deck_builder.engine import GameEngine
@@ -46,10 +47,12 @@ def cmd_validate(cards: Path | None, adversaries: Path | None) -> None:
     """Validate card sets, adversaries, and all ruleset presets."""
     cset = load_card_set(cards)
     aset = load_adversary_set(adversaries)
+    rset = load_role_set()
     console.print(f"[green]OK[/green] CardSet '{cset.name}': {len(cset.cards)} cards")
     console.print(
         f"[green]OK[/green] AdversarySet '{aset.name}': {', '.join(a.id for a in aset.adversaries)}"
     )
+    console.print(f"[green]OK[/green] RoleSet '{rset.name}': {', '.join(r.id for r in rset.roles)}")
 
     rulesets_dir = DEFAULT_CONTENT_DIR / "rulesets"
     for rpath in sorted(rulesets_dir.glob("*.yaml")):
@@ -59,7 +62,8 @@ def cmd_validate(cards: Path | None, adversaries: Path | None) -> None:
             f"[green]OK[/green] Ruleset '{rpath.stem}': {rcfg.name} "
             f"[dim](econ={rcfg.economy_module}, market={rcfg.market_module}, "
             f"cycle={rcfg.cycling_module}, order={rcfg.turn_order_module}, "
-            f"coop={rcfg.coop_module}, hash={bundle.content_hash})[/dim]"
+            f"coop={rcfg.coop_module}, identity={rcfg.identity_module}, "
+            f"hash={bundle.content_hash})[/dim]"
         )
 
 

@@ -1,4 +1,4 @@
-"""Swappable Co-op interaction modules (Direct Assist vs. Shared Resource Pool)."""
+"""Swappable Co-op interaction modules (Direct Assist, Shared Pool, Card Gifting)."""
 
 from __future__ import annotations
 
@@ -14,6 +14,15 @@ class CoopModule(Protocol):
 
     def get_coop_actions(
         self, state: GameState, player: PlayerState, params: dict[str, Any]
+    ) -> list[Action]: ...
+
+    def get_gift_actions(
+        self,
+        state: GameState,
+        player: PlayerState,
+        buy_actions: list[Action],
+        cards_by_id: dict[str, CardDef],
+        params: dict[str, Any],
     ) -> list[Action]: ...
 
     def apply_coop_action(
@@ -68,6 +77,16 @@ class DirectAssistCoop:
             return [Action(action_type=ActionType.WITHDRAW_TRADE, amount=1)]
         return []
 
+    def get_gift_actions(
+        self,
+        state: GameState,
+        player: PlayerState,
+        buy_actions: list[Action],
+        cards_by_id: dict[str, CardDef],
+        params: dict[str, Any],
+    ) -> list[Action]:
+        return []
+
     def apply_coop_action(
         self, state: GameState, player: PlayerState, action: Action, params: dict[str, Any]
     ) -> None:
@@ -116,6 +135,16 @@ class SharedPoolCoop:
             actions.append(Action(action_type=ActionType.DEPOSIT_TRADE, amount=1))
         return actions
 
+    def get_gift_actions(
+        self,
+        state: GameState,
+        player: PlayerState,
+        buy_actions: list[Action],
+        cards_by_id: dict[str, CardDef],
+        params: dict[str, Any],
+    ) -> list[Action]:
+        return []
+
     def apply_coop_action(
         self, state: GameState, player: PlayerState, action: Action, params: dict[str, Any]
     ) -> None:
@@ -155,3 +184,44 @@ class SharedPoolCoop:
             cards_by_id,
             bool(params.get("cross_player_faction_synergy", True)),
         )
+
+
+class CardGiftingCoop(DirectAssistCoop):
+    """Allows players to purchase market cards directly into a teammate's discard pile."""
+
+    name = "card_gifting"
+
+    def get_gift_actions(
+        self,
+        state: GameState,
+        player: PlayerState,
+        buy_actions: list[Action],
+        cards_by_id: dict[str, CardDef],
+        params: dict[str, Any],
+    ) -> list[Action]:
+        if len(state.players) <= 1:
+            return []
+        max_gifts = int(params.get("max_gifts_per_turn", 1))
+        if player.gifts_this_turn >= max_gifts:
+            return []
+        surcharge = int(params.get("gift_cost_surcharge", 0))
+
+        gifts: list[Action] = []
+        for act in buy_actions:
+            if act.action_type != ActionType.BUY_MARKET or act.card_id is None:
+                continue
+            total_cost = cards_by_id[act.card_id].cost + surcharge
+            if player.trade < total_cost:
+                continue
+            for other in state.players:
+                if other.player_id == player.player_id:
+                    continue
+                gifts.append(
+                    Action(
+                        action_type=ActionType.BUY_FOR_ALLY,
+                        card_index=act.card_index,
+                        card_id=act.card_id,
+                        target_player=other.player_id,
+                    )
+                )
+        return gifts

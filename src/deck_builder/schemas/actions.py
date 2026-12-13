@@ -11,6 +11,7 @@ class ActionType(StrEnum):
     ACTIVATE_SCRAP = "activate_scrap"
     BUY_MARKET = "buy_market"
     BUY_ALWAYS_AVAILABLE = "buy_always_available"
+    BUY_FOR_ALLY = "buy_for_ally"
     DEPOSIT_TRADE = "deposit_trade"
     WITHDRAW_TRADE = "withdraw_trade"
     END_TURN = "end_turn"
@@ -37,6 +38,8 @@ class Action:
             return f"Buy {self.card_id} (market[{self.card_index}])"
         if self.action_type == ActionType.BUY_ALWAYS_AVAILABLE:
             return f"Buy {self.card_id} (basic supply)"
+        if self.action_type == ActionType.BUY_FOR_ALLY:
+            return f"Gift {self.card_id} (market[{self.card_index}]) -> P{self.target_player}"
         if self.action_type == ActionType.DEPOSIT_TRADE:
             return f"Deposit {self.amount} Trade to Shared Pool"
         if self.action_type == ActionType.WITHDRAW_TRADE:

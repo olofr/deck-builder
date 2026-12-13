@@ -10,9 +10,18 @@ from deck_builder.content.loader import (
     load_adversary_set,
     load_bundle,
     load_card_set,
+    load_role_set,
     load_ruleset,
 )
-from deck_builder.schemas import CardDef, CardSetDef, CardType, Faction
+from deck_builder.schemas import (
+    CardDef,
+    CardSetDef,
+    CardType,
+    Faction,
+    RoleDef,
+    RoleSetDef,
+    RoleTrigger,
+)
 
 
 def test_load_default_content_packs() -> None:
@@ -62,3 +71,29 @@ def test_content_hash_changes_with_overrides() -> None:
     b3 = load_bundle(ruleset="baseline_coop", overrides=["offense_skirmish:cost=2"])
     assert b1.content_hash == b2.content_hash
     assert b1.content_hash != b3.content_hash
+
+
+def test_load_role_set_and_constraints() -> None:
+    role_set = load_role_set()
+    assert len(role_set.roles) == 4
+    assert {"role_striker", "role_quartermaster", "role_tactician", "role_guardian"} == set(
+        role_set.by_id().keys()
+    )
+    for role in role_set.roles:
+        assert sum(role.starter_deck.values()) == 10
+
+    # on_first_faction_play requires passive_faction
+    with pytest.raises(ValidationError):
+        RoleDef(
+            id="bad_role",
+            name="Bad",
+            preferred_faction=Faction.OFFENSE,
+            starter_deck={"starter_trade": 10},
+            passive_trigger=RoleTrigger.ON_FIRST_FACTION_PLAY,
+            passive_faction=None,
+        )
+
+    # duplicate role IDs rejected
+    sample = role_set.roles[0]
+    with pytest.raises(ValidationError):
+        RoleSetDef(name="Dup", roles=[sample, sample])

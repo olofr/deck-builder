@@ -77,6 +77,7 @@ function populateSetupForm(catalog) {
       `cycle: ${selected.cycling_module}`,
       `order: ${selected.turn_order_module}`,
       `coop: ${selected.coop_module}`,
+      `identity: ${selected.identity_module}`,
     ];
     for (const label of mods) {
       const chip = document.createElement("span");
@@ -161,6 +162,13 @@ function applyMatchView(matchView) {
   renderBoard(matchView, appState.catalog, {
     onAction: (actionIndex) => dispatchAction(actionIndex),
     onPlayHandCard: (cardMeta, acts) => {
+      if (acts.length === 1) {
+        dispatchAction(acts[0].index);
+      } else {
+        openTargetModal(cardMeta, acts);
+      }
+    },
+    onGiftCard: (cardMeta, acts) => {
       if (acts.length === 1) {
         dispatchAction(acts[0].index);
       } else {

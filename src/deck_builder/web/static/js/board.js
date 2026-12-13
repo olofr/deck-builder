@@ -177,26 +177,46 @@ function renderMarket(match, cardsById, isEnergyMode, handlers) {
 
   const buyMarketByIdx = new Map();
   const buyMarketById = new Map();
+  const giftByIdx = new Map();
+  const giftById = new Map();
   let buyAlwaysAction = null;
 
   for (const act of match.legal_actions) {
     if (act.action_type === "buy_market") {
       if (act.card_index !== null) buyMarketByIdx.set(act.card_index, act);
       if (act.card_id) buyMarketById.set(act.card_id, act);
+    } else if (act.action_type === "buy_for_ally") {
+      if (act.card_index !== null) {
+        if (!giftByIdx.has(act.card_index)) giftByIdx.set(act.card_index, []);
+        giftByIdx.get(act.card_index).push(act);
+      }
+      if (act.card_id) {
+        if (!giftById.has(act.card_id)) giftById.set(act.card_id, []);
+        giftById.get(act.card_id).push(act);
+      }
     } else if (act.action_type === "buy_always_available") {
       buyAlwaysAction = act;
     }
   }
 
+  const giftLabelFor = (giftActs) => {
+    if (!giftActs || giftActs.length === 0) return "";
+    if (giftActs.length === 1) return `Gift P${giftActs[0].target_player + 1}`;
+    return "Gift Ally";
+  };
+
   if (match.market.mode === "trade_row") {
     container.className = "market-grid";
     subtitle.textContent =
-      "Rotating face-up trade row refilled from the Trade Deck, plus unlimited basic supply.";
+      match.coop_module === "card_gifting"
+        ? "Rotating trade row — click a card to buy for yourself, or Gift to send it straight to a teammate's discard."
+        : "Rotating face-up trade row refilled from the Trade Deck, plus unlimited basic supply.";
     meta.appendChild(el("span", "meta-tag", `Trade Deck: ${match.market.trade_deck_count}`));
 
     match.market.trade_row.forEach((inst, idx) => {
       const cardMeta = cardsById[inst.card_id];
       const act = buyMarketByIdx.get(idx) || null;
+      const gActs = giftByIdx.get(idx) || [];
       container.appendChild(
         buildCardElement({
           meta: cardMeta,
@@ -206,7 +226,9 @@ function renderMarket(match, cardsById, isEnergyMode, handlers) {
           muted: match.is_human_turn && !act,
           footerLeft: `Slot ${idx + 1}`,
           footerRight: act ? `Buy (${cardMeta.cost})` : `Cost ${cardMeta.cost}`,
+          giftButtonLabel: giftLabelFor(gActs),
           onClick: act ? () => handlers.onAction(act.index) : null,
+          onGift: gActs.length > 0 ? () => handlers.onGiftCard(cardMeta, gActs) : null,
         }),
       );
     });
@@ -219,6 +241,7 @@ function renderMarket(match, cardsById, isEnergyMode, handlers) {
       if (pile.count <= 0) continue;
       const cardMeta = cardsById[pile.card_id];
       const act = buyMarketById.get(pile.card_id) || null;
+      const gActs = giftById.get(pile.card_id) || [];
       container.appendChild(
         buildCardElement({
           meta: cardMeta,
@@ -228,7 +251,9 @@ function renderMarket(match, cardsById, isEnergyMode, handlers) {
           muted: match.is_human_turn && !act,
           footerLeft: `Remaining: x${pile.count}`,
           footerRight: act ? `Buy (${cardMeta.cost})` : `Cost ${cardMeta.cost}`,
+          giftButtonLabel: giftLabelFor(gActs),
           onClick: act ? () => handlers.onAction(act.index) : null,
+          onGift: gActs.length > 0 ? () => handlers.onGiftCard(cardMeta, gActs) : null,
         }),
       );
     }
@@ -271,6 +296,22 @@ function renderTeammates(match, cardsById) {
       ),
     );
     card.appendChild(header);
+
+    if (p.role_name) {
+      const roleRow = el("div", "seat-role-row");
+      const fac = p.role_faction || "neutral";
+      roleRow.appendChild(el("span", `faction-chip fac-${fac}`, p.role_name));
+      if (p.role_passive) {
+        roleRow.appendChild(
+          el(
+            "span",
+            `seat-role-passive${p.role_passive_used ? " used" : ""}`,
+            p.role_passive,
+          ),
+        );
+      }
+      card.appendChild(roleRow);
+    }
 
     if (p.pending_bonus_trade > 0 || p.pending_bonus_combat > 0) {
       const pending = el("div", "seat-pending");

@@ -14,7 +14,16 @@ class CatalogRulesetInfo(BaseModel):
     cycling_module: str
     turn_order_module: str
     coop_module: str
+    identity_module: str
     default_players: int
+
+
+class CatalogRoleInfo(BaseModel):
+    id: str
+    name: str
+    description: str
+    preferred_faction: str
+    passive_summary: str
 
 
 class CatalogIntentInfo(BaseModel):
@@ -51,6 +60,7 @@ class CardMetadataView(BaseModel):
 class CatalogResponse(BaseModel):
     rulesets: list[CatalogRulesetInfo]
     adversaries: list[CatalogAdversaryInfo]
+    roles: list[CatalogRoleInfo]
     policies: list[str]
     cards: dict[str, CardMetadataView]
 
@@ -97,6 +107,12 @@ class PlayerView(BaseModel):
     player_id: int
     is_human: bool
     agent_label: str
+    role_id: str | None = None
+    role_name: str | None = None
+    role_faction: str | None = None
+    role_passive: str | None = None
+    role_passive_used: bool = False
+    gifts_this_turn: int = 0
     trade: int
     energy: int
     pending_bonus_trade: int
@@ -140,6 +156,8 @@ class MatchSummaryStats(BaseModel):
     damage_blocked_total: int
     healing_done_total: int
     assists_given: int
+    gifts_given: int
+    role_passives_triggered: int
     cards_acquired_total: int
     ally_triggers_total: int
     state_hash: str
@@ -155,6 +173,7 @@ class MatchView(BaseModel):
     cycling_module: str
     turn_order_module: str
     coop_module: str
+    identity_module: str
     cross_player_faction_synergy: bool
     round_num: int
     max_rounds: int

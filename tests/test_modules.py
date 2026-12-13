@@ -116,3 +116,81 @@ def test_turn_order_deck_varies_actor_order_across_seeds() -> None:
         first_actors.add(state.active_actor)
     # Across 25 seeds with 3 players, randomized turn-order deck should start on multiple players
     assert len(first_actors) >= 2
+
+
+def test_asymmetric_roles_starter_decks_and_passives() -> None:
+    bundle = load_bundle(ruleset="asymmetric_roles_coop", num_players=4)
+    engine = GameEngine(bundle)
+    state, rng = engine.init_game(seed=20)
+
+    assert [p.role_id for p in state.players] == [
+        "role_striker",
+        "role_quartermaster",
+        "role_tactician",
+        "role_guardian",
+    ]
+    assert "role_focus_strike" in state.players[0].all_deck_card_ids()
+    assert "role_supply_drop" in state.players[1].all_deck_card_ids()
+    assert "role_tactical_relay" in state.players[2].all_deck_card_ids()
+    assert "role_defensive_brace" in state.players[3].all_deck_card_ids()
+
+    # P0 (Striker): first offense card gets +1 combat passive; second offense card does not
+    p0 = state.players[0]
+    while p0.hand:
+        state.trash.append(p0.hand.pop())
+    p0.hand.append(state.allocate_card("offense_skirmish"))
+    p0.hand.append(state.allocate_card("offense_skirmish"))
+    start_hp = state.adversary.hp
+
+    engine.apply_action(
+        state, Action(ActionType.PLAY_CARD, card_index=0, card_id="offense_skirmish"), rng
+    )
+    # 3 base combat + 1 Striker passive = 4
+    assert state.adversary.hp == start_hp - 4
+    assert p0.role_passive_used_this_turn is True
+
+    engine.apply_action(
+        state, Action(ActionType.PLAY_CARD, card_index=0, card_id="offense_skirmish"), rng
+    )
+    # Second play adds 3 base + 2 + 2 ally synergy = 7 (NO second Striker passive)
+    assert state.adversary.hp == start_hp - 11
+    assert state.telemetry.role_passives_triggered == 1
+
+    # End P0 turn -> P1 (Quartermaster) turn start passive adds +1 to shared_trade_pool
+    engine.apply_action(state, Action(ActionType.END_TURN), rng)
+    assert state.active_player_index() == 1
+    assert state.shared_trade_pool == 1
+    assert_invariants(state)
+
+
+def test_card_gifting_buys_into_ally_discard_and_enforces_limit() -> None:
+    bundle = load_bundle(ruleset="asymmetric_gifting_coop", num_players=2)
+    engine = GameEngine(bundle)
+    state, rng = engine.init_game(seed=21)
+
+    p0 = state.players[0]
+    p1 = state.players[1]
+    p0.trade = 10
+    p1_discard_before = len(p1.discard_pile)
+
+    gift_actions = [
+        a for a in engine.get_legal_actions(state) if a.action_type == ActionType.BUY_FOR_ALLY
+    ]
+    assert len(gift_actions) >= 1
+    chosen = gift_actions[0]
+    assert chosen.target_player == 1
+
+    engine.apply_action(state, chosen, rng)
+
+    assert len(p1.discard_pile) == p1_discard_before + 1
+    assert p1.discard_pile[-1].card_id == chosen.card_id
+    assert p0.gifts_this_turn == 1
+    assert state.telemetry.gifts_given == 1
+    assert state.telemetry.assists_given >= 1
+
+    # max_gifts_per_turn == 1 -> no more BUY_FOR_ALLY actions this turn
+    remaining_gifts = [
+        a for a in engine.get_legal_actions(state) if a.action_type == ActionType.BUY_FOR_ALLY
+    ]
+    assert remaining_gifts == []
+    assert_invariants(state)

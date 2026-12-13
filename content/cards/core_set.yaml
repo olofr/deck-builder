@@ -69,6 +69,76 @@ cards:
     tags: [clutter]
     primary_effects: []
 
+  # --- Asymmetric Role Signature Starter Cards (never in market) ---
+  - id: role_focus_strike
+    name: Focus Strike
+    faction: offense
+    card_type: action
+    cost: 0
+    play_cost: 1
+    copies_in_market: 0
+    tags: [starter, role, attack]
+    primary_effects:
+      - kind: gain_combat
+        amount: 2
+    ally_effects:
+      - kind: gain_combat
+        amount: 2
+
+  - id: role_supply_drop
+    name: Supply Drop
+    faction: economy
+    card_type: action
+    cost: 0
+    play_cost: 1
+    copies_in_market: 0
+    tags: [starter, role, economy, assist]
+    primary_effects:
+      - kind: gain_trade
+        amount: 2
+      - kind: ally_trade
+        amount: 1
+        target: ally
+    ally_effects:
+      - kind: gain_shield
+        amount: 2
+
+  - id: role_tactical_relay
+    name: Tactical Relay
+    faction: utility
+    card_type: action
+    cost: 0
+    play_cost: 1
+    copies_in_market: 0
+    tags: [starter, role, draw, assist]
+    primary_effects:
+      - kind: draw
+        amount: 1
+      - kind: ally_draw
+        amount: 1
+        target: ally
+    ally_effects:
+      - kind: scrap_hand_or_discard
+        amount: 1
+
+  - id: role_defensive_brace
+    name: Defensive Brace
+    faction: defense
+    card_type: action
+    cost: 0
+    play_cost: 1
+    copies_in_market: 0
+    tags: [starter, role, defense, heal]
+    primary_effects:
+      - kind: gain_shield
+        amount: 3
+      - kind: heal_team
+        amount: 1
+        target: team
+    ally_effects:
+      - kind: gain_shield
+        amount: 2
+
   # --- Offense (Combat / Burst / Offensive Bases) ---
   - id: offense_skirmish
     name: Offense Skirmish

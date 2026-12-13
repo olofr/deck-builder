@@ -16,6 +16,7 @@ from deck_builder.schemas.cards import (
     EffectKind,
     Faction,
 )
+from deck_builder.schemas.roles import RoleDef, RoleSetDef, RoleTrigger
 from deck_builder.schemas.ruleset import RulesetConfig
 
 __all__ = [
@@ -32,5 +33,8 @@ __all__ = [
     "EffectKind",
     "Faction",
     "IntentEffectKind",
+    "RoleDef",
+    "RoleSetDef",
+    "RoleTrigger",
     "RulesetConfig",
 ]
