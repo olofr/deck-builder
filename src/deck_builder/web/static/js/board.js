@@ -14,8 +14,8 @@ function pct(value, max) {
   return `${Math.max(0, Math.min(100, (value / max) * 100)).toFixed(1)}%`;
 }
 
-function actorLabel(actor, players) {
-  if (actor === "ADV") return "Adversary";
+function actorLabel(actor, players, isHeistTheme = false) {
+  if (actor === "ADV") return isHeistTheme ? "Security" : "Adversary";
   if (actor.startsWith("P")) {
     const pid = Number(actor.slice(1));
     const p = players.find((item) => item.player_id === pid);
@@ -27,23 +27,104 @@ function actorLabel(actor, players) {
 export function renderBoard(match, catalog, handlers) {
   const cardsById = catalog.cards;
   const isEnergyMode = match.economy_module === "energy_gated";
+  const isHeistTheme = match.theme_id === "heist";
+  const isMultiPhase = match.phase_module === "multi_phase" && match.phases && match.phases.length > 0;
 
-  renderMetaBar(match);
+  renderMetaBar(match, isMultiPhase);
   renderTurnBanner(match, handlers);
-  renderAdversaryPanel(match);
-  renderTeamPanel(match);
-  renderMarket(match, cardsById, isEnergyMode, handlers);
-  renderTeammates(match, cardsById);
-  renderPlaymat(match, cardsById, isEnergyMode, handlers);
+  renderPhaseTracker(match, isMultiPhase, isHeistTheme);
+  renderAdversaryPanel(match, isMultiPhase, isHeistTheme);
+  renderTeamPanel(match, isHeistTheme);
+  renderMarket(match, cardsById, isEnergyMode, isHeistTheme, handlers);
+  renderTeammates(match, cardsById, isHeistTheme);
+  renderPlaymat(match, cardsById, isEnergyMode, isHeistTheme, handlers);
   renderEventLog(match);
-  renderEndModal(match, handlers);
+  renderEndModal(match, isMultiPhase, isHeistTheme, handlers);
 }
 
-function renderMetaBar(match) {
+function renderMetaBar(match, isMultiPhase) {
   const bar = document.getElementById("match-meta-bar");
   bar.replaceChildren();
   bar.appendChild(el("span", "meta-tag", match.ruleset_name));
+  if (isMultiPhase && match.phase_name) {
+    bar.appendChild(el("span", "meta-tag", match.phase_name));
+  }
   bar.appendChild(el("span", "meta-tag", `Seed #${match.seed}`));
+}
+
+function renderPhaseTracker(match, isMultiPhase, isHeistTheme) {
+  const panel = document.getElementById("phase-tracker");
+  panel.replaceChildren();
+  if (!isMultiPhase) {
+    panel.classList.add("hidden");
+    return;
+  }
+  panel.classList.remove("hidden");
+
+  const stepper = el("div", "phase-stepper");
+  for (const step of match.phases) {
+    const box = el("div", `phase-step ${step.status}`);
+    const top = el("div", "phase-step-top");
+    top.appendChild(el("span", "phase-step-name", step.name));
+    const badgeLabel =
+      step.status === "completed" ? "Cleared" : step.status === "active" ? "Active" : "Next";
+    top.appendChild(el("span", "phase-step-badge", badgeLabel));
+    box.appendChild(top);
+
+    let metaText = "";
+    if (step.transition_kind === "fixed_rounds") {
+      metaText =
+        step.status === "active"
+          ? `Round ${match.phase_round} / ${step.duration_rounds} • Market Open`
+          : `${step.duration_rounds} Prep Rounds • Market Open`;
+    } else {
+      metaText =
+        step.status === "active"
+          ? `Progress ${match.phase_progress} / ${step.target_progress} • Market Closed`
+          : `Target ${step.target_progress} • Market Closed`;
+    }
+    box.appendChild(el("div", "phase-step-meta", metaText));
+    stepper.appendChild(box);
+  }
+  panel.appendChild(stepper);
+
+  const activeRow = el("div", "phase-active-row");
+  activeRow.appendChild(el("p", "phase-active-desc", match.phase_description));
+
+  const progWrap = el("div", "phase-progress-wrap");
+  const progLabel = el("div", "phase-progress-label");
+  const track = el("div", "meter-track");
+  track.style.marginBottom = "0";
+  const fill = el("div", "meter-fill meter-phase");
+
+  if (match.phase_duration_rounds) {
+    progLabel.appendChild(
+      el("span", "", isHeistTheme ? "Prep Window" : "Phase Rounds"),
+    );
+    progLabel.appendChild(
+      el(
+        "span",
+        "",
+        `Rnd ${match.phase_round}/${match.phase_duration_rounds} • Intel ${match.phase_progress}`,
+      ),
+    );
+    fill.style.width = pct(match.phase_round, match.phase_duration_rounds);
+  } else {
+    const labelName =
+      match.phase_id === "heist"
+        ? "Vault Breach"
+        : match.phase_id === "escape"
+          ? "Getaway Progress"
+          : "Phase Objective";
+    progLabel.appendChild(el("span", "", labelName));
+    progLabel.appendChild(el("span", "", `${match.phase_progress} / ${match.phase_target}`));
+    fill.style.width = pct(match.phase_progress, match.phase_target);
+  }
+  track.appendChild(fill);
+  progWrap.appendChild(progLabel);
+  progWrap.appendChild(track);
+  activeRow.appendChild(progWrap);
+  panel.appendChild(activeRow);
 }
 
 function renderTurnBanner(match, handlers) {
@@ -60,7 +141,7 @@ function renderTurnBanner(match, handlers) {
       el(
         "span",
         "",
-        `${active.agent_label} is taking their turn… (watching teammate actions & adversary phase)`,
+        `${active.agent_label} is taking their turn… (watching teammate actions & security phase)`,
       ),
     );
     const stepBtn = el("button", "btn btn-subtle", "Step Now");
@@ -75,35 +156,53 @@ function renderTurnBanner(match, handlers) {
   }
 }
 
-function renderAdversaryPanel(match) {
+function renderAdversaryPanel(match, isMultiPhase, isHeistTheme) {
   const panel = document.getElementById("adversary-panel");
   const adv = match.adversary;
   panel.replaceChildren();
 
   const topRow = el("div", "status-top-row");
   topRow.appendChild(el("h2", "entity-name", adv.name));
-  topRow.appendChild(el("span", "stat-value-mono", `HP ${adv.hp} / ${adv.max_hp}`));
+  if (isMultiPhase) {
+    const statusText = match.phase_duration_rounds
+      ? `Prep Intel: ${match.phase_progress}`
+      : `Objective: ${match.phase_progress} / ${match.phase_target}`;
+    topRow.appendChild(el("span", "stat-value-mono", statusText));
+  } else {
+    topRow.appendChild(el("span", "stat-value-mono", `HP ${adv.hp} / ${adv.max_hp}`));
+  }
   panel.appendChild(topRow);
 
   const track = el("div", "meter-track");
-  const fill = el("div", "meter-fill meter-adv");
-  fill.style.width = pct(adv.hp, adv.max_hp);
+  const fill = el("div", `meter-fill ${isMultiPhase ? "meter-phase" : "meter-adv"}`);
+  if (isMultiPhase) {
+    fill.style.width = match.phase_duration_rounds
+      ? pct(match.phase_round, match.phase_duration_rounds)
+      : pct(match.phase_progress, match.phase_target);
+  } else {
+    fill.style.width = pct(adv.hp, adv.max_hp);
+  }
   track.appendChild(fill);
   panel.appendChild(track);
 
   const details = el("div", "adv-detail-row");
   const intentBox = el("div", "intent-callout");
-  intentBox.appendChild(el("div", "intent-kicker", "Telegraphed Next Intent"));
+  intentBox.appendChild(
+    el("div", "intent-kicker", isHeistTheme ? "Next Security Response" : "Telegraphed Next Intent"),
+  );
   intentBox.appendChild(el("div", "intent-main", adv.next_intent_name));
   const escText = adv.escalation_bonus > 0 ? ` (+${adv.escalation_bonus} escalation)` : "";
+  const intentSummary = isHeistTheme
+    ? adv.next_intent_summary.replaceAll("Threat", "Heat").replaceAll("Clutter", "Loose End")
+    : adv.next_intent_summary;
   intentBox.appendChild(
-    el("div", "intent-effects", `${adv.next_intent_summary}${escText}`),
+    el("div", "intent-effects", `${intentSummary}${escText}`),
   );
   details.appendChild(intentBox);
 
   const threatBox = el("div", "threat-box");
   const thHead = el("div", "threat-header");
-  thHead.appendChild(el("span", "", "Threat"));
+  thHead.appendChild(el("span", "", isHeistTheme ? "Heat" : "Threat"));
   thHead.appendChild(el("span", "", `${adv.threat} / ${adv.max_threat}`));
   threatBox.appendChild(thHead);
 
@@ -121,14 +220,18 @@ function renderAdversaryPanel(match) {
   panel.appendChild(details);
 }
 
-function renderTeamPanel(match) {
+function renderTeamPanel(match, isHeistTheme) {
   const panel = document.getElementById("team-panel");
   panel.replaceChildren();
 
   const topRow = el("div", "status-top-row");
-  topRow.appendChild(el("h2", "entity-name", "Cooperative Team"));
+  topRow.appendChild(el("h2", "entity-name", isHeistTheme ? "Heist Crew" : "Cooperative Team"));
   topRow.appendChild(
-    el("span", "stat-value-mono", `Team HP ${match.team_hp} / ${match.max_team_hp}`),
+    el(
+      "span",
+      "stat-value-mono",
+      `${isHeistTheme ? "Crew Cover" : "Team HP"} ${match.team_hp} / ${match.max_team_hp}`,
+    ),
   );
   panel.appendChild(topRow);
 
@@ -140,13 +243,15 @@ function renderTeamPanel(match) {
 
   const badges = el("div", "team-badges");
   badges.appendChild(el("span", "stat-pill pill-round", `Round ${match.round_num} / ${match.max_rounds}`));
-  badges.appendChild(el("span", "stat-pill pill-shield", `Team Shield: ${match.team_shield}`));
+  badges.appendChild(
+    el("span", "stat-pill pill-shield", `${isHeistTheme ? "Cover Shield" : "Team Shield"}: ${match.team_shield}`),
+  );
   if (match.coop_module === "shared_pool" || match.shared_trade_pool > 0) {
     badges.appendChild(
       el(
         "span",
         "stat-pill pill-pool",
-        `Shared Trade Pool: ${match.shared_trade_pool} / ${match.max_shared_trade}`,
+        `${isHeistTheme ? "Shared Stash" : "Shared Trade Pool"}: ${match.shared_trade_pool} / ${match.max_shared_trade}`,
       ),
     );
   }
@@ -163,17 +268,35 @@ function renderTeamPanel(match) {
     ]
       .filter(Boolean)
       .join(" ");
-    queueRow.appendChild(el("span", tokenCls, actorLabel(actor, match.players)));
+    queueRow.appendChild(el("span", tokenCls, actorLabel(actor, match.players, isHeistTheme)));
   });
   panel.appendChild(queueRow);
 }
 
-function renderMarket(match, cardsById, isEnergyMode, handlers) {
+function renderMarket(match, cardsById, isEnergyMode, isHeistTheme, handlers) {
   const container = document.getElementById("market-cards");
+  const titleEl = document.getElementById("market-title");
   const subtitle = document.getElementById("market-subtitle");
   const meta = document.getElementById("market-meta");
   container.replaceChildren();
   meta.replaceChildren();
+
+  if (titleEl) {
+    titleEl.textContent = isHeistTheme ? "Crew, Tech & Insider Network" : "Market";
+  }
+
+  if (!match.allows_market_buy) {
+    container.className = "market-grid";
+    subtitle.textContent = "Recruitment window closed — execute the job with your assembled crew, tech, and insiders.";
+    meta.appendChild(el("span", "meta-tag", "Market Closed"));
+    const banner = el("div", "market-closed-banner");
+    const msg = document.createElement("span");
+    msg.innerHTML =
+      "<strong>Operation Live:</strong> No new cards can be bought during this act. Spend spare Cash on <strong>Bribe Cover</strong> or <strong>Cool Heat</strong> from your playmat.";
+    banner.appendChild(msg);
+    container.appendChild(banner);
+    return;
+  }
 
   const buyMarketByIdx = new Map();
   const buyMarketById = new Map();
@@ -209,9 +332,13 @@ function renderMarket(match, cardsById, isEnergyMode, handlers) {
     container.className = "market-grid";
     subtitle.textContent =
       match.coop_module === "card_gifting"
-        ? "Rotating trade row — click a card to buy for yourself, or Gift to send it straight to a teammate's discard."
+        ? isHeistTheme
+          ? "Draft specialists, gadgets, and insiders before Act II begins — or Gift a card straight to a teammate's discard."
+          : "Rotating trade row — click a card to buy for yourself, or Gift to send it straight to a teammate's discard."
         : "Rotating face-up trade row refilled from the Trade Deck, plus unlimited basic supply.";
-    meta.appendChild(el("span", "meta-tag", `Trade Deck: ${match.market.trade_deck_count}`));
+    meta.appendChild(
+      el("span", "meta-tag", `${isHeistTheme ? "Contact Deck" : "Trade Deck"}: ${match.market.trade_deck_count}`),
+    );
 
     match.market.trade_row.forEach((inst, idx) => {
       const cardMeta = cardsById[inst.card_id];
@@ -222,6 +349,8 @@ function renderMarket(match, cardsById, isEnergyMode, handlers) {
           meta: cardMeta,
           context: "market",
           isEnergyMode,
+          activePhaseId: match.phase_id,
+          isHeistTheme,
           interactive: Boolean(act),
           muted: match.is_human_turn && !act,
           footerLeft: `Slot ${idx + 1}`,
@@ -247,6 +376,8 @@ function renderMarket(match, cardsById, isEnergyMode, handlers) {
           meta: cardMeta,
           context: "market",
           isEnergyMode,
+          activePhaseId: match.phase_id,
+          isHeistTheme,
           interactive: Boolean(act),
           muted: match.is_human_turn && !act,
           footerLeft: `Remaining: x${pile.count}`,
@@ -266,6 +397,8 @@ function renderMarket(match, cardsById, isEnergyMode, handlers) {
         meta: basicMeta,
         context: "market",
         isEnergyMode,
+        activePhaseId: match.phase_id,
+        isHeistTheme,
         interactive: Boolean(buyAlwaysAction),
         muted: match.is_human_turn && !buyAlwaysAction,
         footerLeft: "Always Available",
@@ -276,7 +409,7 @@ function renderMarket(match, cardsById, isEnergyMode, handlers) {
   }
 }
 
-function renderTeammates(match, cardsById) {
+function renderTeammates(match, cardsById, isHeistTheme) {
   const strip = document.getElementById("teammates-strip");
   strip.replaceChildren();
 
@@ -302,11 +435,19 @@ function renderTeammates(match, cardsById) {
       const fac = p.role_faction || "neutral";
       roleRow.appendChild(el("span", `faction-chip fac-${fac}`, p.role_name));
       if (p.role_passive) {
+        const passiveText = isHeistTheme
+          ? p.role_passive
+              .replaceAll("PoolTrade", "Shared Stash")
+              .replaceAll("TeamHP", "Crew Cover")
+              .replaceAll("Trade", "Cash")
+              .replaceAll("Combat", "Progress")
+              .replaceAll("Threat", "Heat")
+          : p.role_passive;
         roleRow.appendChild(
           el(
             "span",
             `seat-role-passive${p.role_passive_used ? " used" : ""}`,
-            p.role_passive,
+            passiveText,
           ),
         );
       }
@@ -317,12 +458,20 @@ function renderTeammates(match, cardsById) {
       const pending = el("div", "seat-pending");
       if (p.pending_bonus_trade > 0) {
         pending.appendChild(
-          el("span", "meta-tag", `Next turn: +${p.pending_bonus_trade} Trade`),
+          el(
+            "span",
+            "meta-tag",
+            `Next turn: +${p.pending_bonus_trade} ${isHeistTheme ? "Cash" : "Trade"}`,
+          ),
         );
       }
       if (p.pending_bonus_combat > 0) {
         pending.appendChild(
-          el("span", "meta-tag", `Next turn: +${p.pending_bonus_combat} Combat`),
+          el(
+            "span",
+            "meta-tag",
+            `Next turn: +${p.pending_bonus_combat} ${isHeistTheme ? "Progress" : "Combat"}`,
+          ),
         );
       }
       card.appendChild(pending);
@@ -330,7 +479,13 @@ function renderTeammates(match, cardsById) {
 
     const basesWrap = el("div", "bases-list");
     if (p.bases.length === 0) {
-      basesWrap.appendChild(el("span", "zone-hint", "No active bases or outposts"));
+      basesWrap.appendChild(
+        el(
+          "span",
+          "zone-hint",
+          isHeistTheme ? "No active rigs, vehicles, or planted contacts" : "No active bases or outposts",
+        ),
+      );
     } else {
       for (const b of p.bases) {
         const meta = cardsById[b.card_id];
@@ -349,7 +504,7 @@ function renderTeammates(match, cardsById) {
   }
 }
 
-function renderPlaymat(match, cardsById, isEnergyMode, handlers) {
+function renderPlaymat(match, cardsById, isEnergyMode, isHeistTheme, handlers) {
   const resStrip = document.getElementById("active-player-resources");
   resStrip.replaceChildren();
 
@@ -362,7 +517,13 @@ function renderPlaymat(match, cardsById, isEnergyMode, handlers) {
   }
 
   resStrip.appendChild(el("span", "resource-badge res-player", displayPlayer.agent_label));
-  resStrip.appendChild(el("span", "resource-badge res-trade", `Trade: ${displayPlayer.trade}`));
+  resStrip.appendChild(
+    el(
+      "span",
+      "resource-badge res-trade",
+      `${isHeistTheme ? "Cash" : "Trade"}: ${displayPlayer.trade}`,
+    ),
+  );
   if (isEnergyMode) {
     resStrip.appendChild(
       el("span", "resource-badge res-energy", `Energy: ${displayPlayer.energy}`),
@@ -374,10 +535,14 @@ function renderPlaymat(match, cardsById, isEnergyMode, handlers) {
   const btnEndTurn = document.getElementById("btn-end-turn");
   const btnWithdraw = document.getElementById("btn-withdraw-pool");
   const btnDeposit = document.getElementById("btn-deposit-pool");
+  const btnBribe = document.getElementById("btn-bribe-cover");
+  const btnCool = document.getElementById("btn-cool-heat");
 
   const endAction = match.legal_actions.find((a) => a.action_type === "end_turn") || null;
   const withdrawAction = match.legal_actions.find((a) => a.action_type === "withdraw_trade") || null;
   const depositAction = match.legal_actions.find((a) => a.action_type === "deposit_trade") || null;
+  const bribeAction = match.legal_actions.find((a) => a.action_type === "bribe_cover") || null;
+  const coolAction = match.legal_actions.find((a) => a.action_type === "cool_heat") || null;
 
   btnPlayAll.classList.toggle("hidden", isEnergyMode);
   btnPlayAll.disabled = !match.can_play_all;
@@ -385,9 +550,31 @@ function renderPlaymat(match, cardsById, isEnergyMode, handlers) {
   btnEndTurn.dataset.actionIndex = endAction ? String(endAction.index) : "";
 
   btnWithdraw.classList.toggle("hidden", !withdrawAction);
+  btnWithdraw.textContent = isHeistTheme ? "Take +1 Cash" : "Withdraw +1 Trade";
   btnWithdraw.dataset.actionIndex = withdrawAction ? String(withdrawAction.index) : "";
   btnDeposit.classList.toggle("hidden", !depositAction);
+  btnDeposit.textContent = isHeistTheme ? "Stash -1 Cash" : "Bank -1 Trade";
   btnDeposit.dataset.actionIndex = depositAction ? String(depositAction.index) : "";
+
+  btnBribe.classList.toggle("hidden", !bribeAction);
+  if (bribeAction) {
+    btnBribe.textContent = isHeistTheme
+      ? bribeAction.label.replaceAll("Trade", "Cash").replaceAll("Threat", "Heat")
+      : bribeAction.label;
+    btnBribe.dataset.actionIndex = String(bribeAction.index);
+  } else {
+    btnBribe.dataset.actionIndex = "";
+  }
+
+  btnCool.classList.toggle("hidden", !coolAction);
+  if (coolAction) {
+    btnCool.textContent = isHeistTheme
+      ? coolAction.label.replaceAll("Trade", "Cash").replaceAll("Threat", "Heat")
+      : coolAction.label;
+    btnCool.dataset.actionIndex = String(coolAction.index);
+  } else {
+    btnCool.dataset.actionIndex = "";
+  }
 
   document.getElementById("btn-undo").disabled = !match.can_undo;
   document.getElementById("btn-restart").disabled = false;
@@ -410,7 +597,7 @@ function renderPlaymat(match, cardsById, isEnergyMode, handlers) {
   inPlayContainer.replaceChildren();
   const hasScrap = scrapByIdx.size > 0;
   inPlayHint.textContent = hasScrap
-    ? "Cards with Scrap abilities can be permanently trashed for a burst"
+    ? "Cards with Scrap abilities can be permanently burned for a burst"
     : "";
 
   if (displayPlayer.in_play.length === 0) {
@@ -424,6 +611,8 @@ function renderPlaymat(match, cardsById, isEnergyMode, handlers) {
           meta: cardMeta,
           context: "in_play",
           isEnergyMode,
+          activePhaseId: match.phase_id,
+          isHeistTheme,
           allyTriggered: inst.ally_triggered,
           interactive: false,
           footerLeft: inst.ally_triggered ? "Synergy fired" : "In play",
@@ -456,6 +645,8 @@ function renderPlaymat(match, cardsById, isEnergyMode, handlers) {
           meta: cardMeta,
           context: "hand",
           isEnergyMode,
+          activePhaseId: match.phase_id,
+          isHeistTheme,
           interactive: playable,
           muted: match.is_human_turn && !playable,
           footerLeft: cardMeta.card_type === "clutter" ? "Unplayable" : `Card #${idx + 1}`,
@@ -494,7 +685,7 @@ function renderEventLog(match) {
   list.scrollTop = list.scrollHeight;
 }
 
-function renderEndModal(match, handlers) {
+function renderEndModal(match, isMultiPhase, isHeistTheme, handlers) {
   const modal = document.getElementById("end-modal");
   if (match.status === "ongoing") {
     modal.classList.add("hidden");
@@ -510,17 +701,23 @@ function renderEndModal(match, handlers) {
 
   const won = match.status === "victory";
   badge.className = `end-badge ${won ? "victory" : "defeat"}`;
-  badge.textContent = won ? "Victory" : "Defeat";
-  title.textContent = won ? `${match.adversary.name} Defeated` : "Team Overwhelmed";
+  badge.textContent = won ? (isHeistTheme ? "Clean Getaway" : "Victory") : isHeistTheme ? "Busted" : "Defeat";
+  title.textContent = won
+    ? isMultiPhase && isHeistTheme
+      ? "The Grand Caper Succeeded"
+      : `${match.adversary.name} Defeated`
+    : isHeistTheme
+      ? "Security Closed the Net"
+      : "Team Overwhelmed";
   subtitle.textContent = `Ended in Round ${match.round_num} (${match.end_reason.replaceAll("_", " ")}).`;
 
   statsGrid.replaceChildren();
   const statItems = [
-    ["Damage Dealt", match.stats.damage_dealt_total],
-    ["Damage Blocked", match.stats.damage_blocked_total],
-    ["Team Healed", match.stats.healing_done_total],
+    [isMultiPhase ? "Total Progress" : "Damage Dealt", match.stats.damage_dealt_total],
+    [isHeistTheme ? "Cover Blocked" : "Damage Blocked", match.stats.damage_blocked_total],
+    [isHeistTheme ? "Cover Restored" : "Team Healed", match.stats.healing_done_total],
     ["Assists Given", match.stats.assists_given],
-    ["Cards Bought", match.stats.cards_acquired_total],
+    ["Cards Recruited", match.stats.cards_acquired_total],
     ["Synergies Fired", match.stats.ally_triggers_total],
   ];
   for (const [label, val] of statItems) {

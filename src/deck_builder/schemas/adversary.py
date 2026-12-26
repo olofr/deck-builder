@@ -26,10 +26,11 @@ class AdversaryEffectDef(BaseModel):
 
 
 class AdversaryIntentDef(BaseModel):
-    """A named adversary intent card/action."""
+    """A named adversary intent card/action, optionally scoped to specific scenario phases."""
 
     id: str = Field(min_length=1, pattern=r"^[a-z0-9_]+$")
     name: str = Field(min_length=1)
+    phases: list[str] = Field(default_factory=list)
     effects: list[AdversaryEffectDef] = Field(min_length=1)
 
     def summary_text(self) -> str:

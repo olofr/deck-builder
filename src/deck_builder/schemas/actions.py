@@ -14,6 +14,8 @@ class ActionType(StrEnum):
     BUY_FOR_ALLY = "buy_for_ally"
     DEPOSIT_TRADE = "deposit_trade"
     WITHDRAW_TRADE = "withdraw_trade"
+    BRIBE_COVER = "bribe_cover"
+    COOL_HEAT = "cool_heat"
     END_TURN = "end_turn"
 
 
@@ -44,4 +46,8 @@ class Action:
             return f"Deposit {self.amount} Trade to Shared Pool"
         if self.action_type == ActionType.WITHDRAW_TRADE:
             return f"Withdraw {self.amount} Trade from Shared Pool"
+        if self.action_type == ActionType.BRIBE_COVER:
+            return f"Spend {self.amount} Trade -> Improvised Cover"
+        if self.action_type == ActionType.COOL_HEAT:
+            return f"Spend {self.amount} Trade -> Reduce Threat"
         return "End Turn"

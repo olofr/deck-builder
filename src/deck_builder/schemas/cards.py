@@ -9,13 +9,17 @@ from pydantic import BaseModel, Field, model_validator
 
 
 class Faction(StrEnum):
-    """Literal mechanical factions for same-faction synergy triggers."""
+    """Literal mechanical and scenario specialty factions for same-faction synergy triggers."""
 
     NEUTRAL = "neutral"
     OFFENSE = "offense"
     ECONOMY = "economy"
     UTILITY = "utility"
     DEFENSE = "defense"
+    CREW = "crew"
+    TECH = "tech"
+    INSIDER = "insider"
+    ESCAPE = "escape"
 
 
 class CardType(StrEnum):
@@ -69,6 +73,7 @@ class CardDef(BaseModel):
     copies_in_market: int = Field(default=0, ge=0)
     tags: list[str] = Field(default_factory=list)
     primary_effects: list[EffectDef] = Field(default_factory=list)
+    phase_effects: dict[str, list[EffectDef]] = Field(default_factory=dict)
     ally_effects: list[EffectDef] = Field(default_factory=list)
     scrap_effects: list[EffectDef] = Field(default_factory=list)
 
@@ -85,6 +90,10 @@ class CardDef(BaseModel):
         parts: list[str] = []
         if self.primary_effects:
             parts.append(", ".join(_fmt_effect(e) for e in self.primary_effects))
+        for phase_id, effs in self.phase_effects.items():
+            if effs:
+                eff_str = ", ".join(_fmt_effect(e) for e in effs)
+                parts.append(f"[{phase_id.title()}]: {eff_str}")
         if self.ally_effects:
             ally_str = ", ".join(_fmt_effect(e) for e in self.ally_effects)
             parts.append(f"Ally({self.faction.value}): {ally_str}")

@@ -1,0 +1,159 @@
+name: Grand Caper Security Forces
+version: 0.1.0
+adversaries:
+  - id: grand_vault_security
+    name: Grand Vault Security
+    base_hp: 40
+    hp_per_player: 30
+    escalation_interval: 3
+    escalation_damage: 1
+    clutter_card_id: heist_loose_end
+    intents:
+      # Phase 1 (Prepare): Patrols, background checks, shift rotations
+      - id: lobby_patrol
+        name: Lobby Patrol
+        phases: [prepare]
+        effects:
+          - kind: attack_team
+            amount: 4
+      - id: background_check
+        name: Background Check
+        phases: [prepare]
+        effects:
+          - kind: attack_team
+            amount: 3
+          - kind: raise_threat
+            amount: 1
+      - id: shift_rotation
+        name: Guard Shift Rotation
+        phases: [prepare]
+        effects:
+          - kind: attack_team
+            amount: 3
+          - kind: wipe_market
+            amount: 2
+
+      # Phase 2 (Heist): Lasers, silent alarms, vault lockdowns, trace evidence
+      - id: laser_grid_sweep
+        name: Laser Grid Sweep
+        phases: [heist]
+        effects:
+          - kind: attack_team
+            amount: 14
+      - id: silent_alarm
+        name: Silent Alarm
+        phases: [heist]
+        effects:
+          - kind: attack_team
+            amount: 11
+          - kind: raise_threat
+            amount: 2
+      - id: forensic_sweep
+        name: Forensic Trace
+        phases: [heist]
+        effects:
+          - kind: attack_team
+            amount: 11
+          - kind: add_clutter
+            amount: 1
+      - id: contact_interrogation
+        name: Contact Interrogation
+        phases: [heist]
+        effects:
+          - kind: destroy_base
+            amount: 14
+          - kind: raise_threat
+            amount: 2
+
+      # Phase 3 (Escape): Pursuit, roadblocks, spotlight, full lockdown
+      - id: roadblock_barricade
+        name: Roadblock Barricade
+        phases: [escape]
+        effects:
+          - kind: attack_team
+            amount: 17
+      - id: chopper_spotlight
+        name: Helicopter Spotlight
+        phases: [escape]
+        effects:
+          - kind: attack_team
+            amount: 14
+          - kind: raise_threat
+            amount: 3
+      - id: swat_ram
+        name: Tactical Perimeter
+        phases: [escape]
+        effects:
+          - kind: destroy_base
+            amount: 16
+          - kind: add_clutter
+            amount: 1
+
+  - id: high_roller_syndicate
+    name: High-Roller Security (Hard)
+    base_hp: 55
+    hp_per_player: 35
+    escalation_interval: 2
+    escalation_damage: 1
+    clutter_card_id: heist_loose_end
+    intents:
+      - id: pit_boss_glare
+        name: Pit Boss Inspection
+        phases: [prepare]
+        effects:
+          - kind: attack_team
+            amount: 6
+          - kind: raise_threat
+            amount: 1
+      - id: informant_sweep
+        name: Informant Sweep
+        phases: [prepare]
+        effects:
+          - kind: attack_team
+            amount: 5
+          - kind: wipe_market
+            amount: 2
+      - id: vault_seal
+        name: Vault Blast Doors
+        phases: [heist]
+        effects:
+          - kind: attack_team
+            amount: 14
+          - kind: raise_threat
+            amount: 1
+      - id: tripped_sensor
+        name: Tripped Motion Sensor
+        phases: [heist]
+        effects:
+          - kind: attack_team
+            amount: 12
+          - kind: add_clutter
+            amount: 1
+          - kind: raise_threat
+            amount: 2
+      - id: burn_insider
+        name: Compromised Contact
+        phases: [heist]
+        effects:
+          - kind: destroy_base
+            amount: 15
+          - kind: raise_threat
+            amount: 2
+      - id: bridge_lockdown
+        name: Bridge Lockdown
+        phases: [escape]
+        effects:
+          - kind: attack_team
+            amount: 17
+          - kind: raise_threat
+            amount: 2
+      - id: dragnet_pursuit
+        name: Citywide Dragnet
+        phases: [escape]
+        effects:
+          - kind: attack_team
+            amount: 13
+          - kind: raise_threat
+            amount: 3
+          - kind: add_clutter
+            amount: 1

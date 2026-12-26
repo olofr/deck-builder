@@ -23,11 +23,28 @@ function el(tag, className, text) {
  * @param {Function} [opts.onClick]
  * @param {Function} [opts.onScrap]
  */
+function formatHeistText(text, isHeistTheme) {
+  if (!isHeistTheme || !text) return text;
+  return text
+    .replaceAll("PoolTrade", "Shared Stash")
+    .replaceAll("TeamHP", "Crew Cover")
+    .replaceAll("Trade", "Cash")
+    .replaceAll("Combat", "Progress")
+    .replaceAll("Threat", "Heat");
+}
+
+function titleCase(str) {
+  if (!str) return "";
+  return str.charAt(0).toUpperCase() + str.slice(1);
+}
+
 export function buildCardElement(opts) {
   const {
     meta,
     context,
     isEnergyMode,
+    activePhaseId = "",
+    isHeistTheme = false,
     allyTriggered = false,
     interactive = false,
     muted = false,
@@ -66,14 +83,14 @@ export function buildCardElement(opts) {
   } else if (meta.card_type === "base") {
     badges.appendChild(el("span", "type-chip", `Base ${meta.defense}`));
   } else if (meta.card_type === "clutter") {
-    badges.appendChild(el("span", "type-chip", "Clutter"));
+    badges.appendChild(el("span", "type-chip", isHeistTheme ? "Loose End" : "Clutter"));
   }
   titleWrap.appendChild(badges);
   top.appendChild(titleWrap);
 
   if (context === "market") {
     const costOrb = el("span", "cost-orb", `${meta.cost}`);
-    costOrb.title = `Buy cost: ${meta.cost} Trade`;
+    costOrb.title = `Buy cost: ${meta.cost} ${isHeistTheme ? "Cash" : "Trade"}`;
     top.appendChild(costOrb);
   } else if (isEnergyMode && context === "hand" && meta.card_type !== "clutter") {
     const energyOrb = el("span", "energy-orb", `${meta.play_cost}E`);
@@ -85,20 +102,44 @@ export function buildCardElement(opts) {
   // Body effects
   const body = el("div", "card-body");
   if (meta.primary_text) {
-    body.appendChild(el("div", "card-primary", meta.primary_text));
+    body.appendChild(el("div", "card-primary", formatHeistText(meta.primary_text, isHeistTheme)));
   } else if (meta.card_type === "clutter") {
-    body.appendChild(el("div", "card-scrap", "Unplayable clutter (scrap to thin)"));
+    body.appendChild(
+      el(
+        "div",
+        "card-scrap",
+        isHeistTheme
+          ? "Unplayable loose end (burn or scrap to clear)"
+          : "Unplayable clutter (scrap to thin)",
+      ),
+    );
+  }
+
+  if (meta.phase_texts && Object.keys(meta.phase_texts).length > 0) {
+    for (const [phaseId, effText] of Object.entries(meta.phase_texts)) {
+      const isNow = Boolean(activePhaseId && phaseId === activePhaseId);
+      const line = `${titleCase(phaseId)}: ${formatHeistText(effText, isHeistTheme)}`;
+      body.appendChild(
+        el("div", `card-phase-bonus${isNow ? " active-phase" : ""}`, isNow ? `Active • ${line}` : line),
+      );
+    }
   }
 
   if (meta.ally_text) {
     const prefix = allyTriggered ? "Synergy Active: " : "Synergy: ";
     body.appendChild(
-      el("div", `card-ally${allyTriggered ? " triggered" : ""}`, `${prefix}${meta.ally_text}`),
+      el(
+        "div",
+        `card-ally${allyTriggered ? " triggered" : ""}`,
+        `${prefix}${formatHeistText(meta.ally_text, isHeistTheme)}`,
+      ),
     );
   }
 
   if (meta.scrap_text) {
-    body.appendChild(el("div", "card-scrap", `Scrap: ${meta.scrap_text}`));
+    body.appendChild(
+      el("div", "card-scrap", `Scrap: ${formatHeistText(meta.scrap_text, isHeistTheme)}`),
+    );
   }
   root.appendChild(body);
 

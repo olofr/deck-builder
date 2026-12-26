@@ -44,16 +44,8 @@ function populateSetupForm(catalog) {
     const opt = document.createElement("option");
     opt.value = r.id;
     opt.textContent = r.name;
-    if (r.id === "baseline_coop") opt.selected = true;
+    if (r.id === "grand_heist_coop") opt.selected = true;
     rulesetSel.appendChild(opt);
-  }
-
-  advSel.replaceChildren();
-  for (const a of catalog.adversaries) {
-    const opt = document.createElement("option");
-    opt.value = a.id;
-    opt.textContent = `${a.name} (${a.base_hp}+${a.hp_per_player}/p HP)`;
-    advSel.appendChild(opt);
   }
 
   policySel.replaceChildren();
@@ -61,9 +53,42 @@ function populateSetupForm(catalog) {
     const opt = document.createElement("option");
     opt.value = pol;
     opt.textContent = pol;
-    if (pol === "support") opt.selected = true;
+    if (pol === "coop") opt.selected = true;
     policySel.appendChild(opt);
   }
+
+  const updateAdversaryInfo = () => {
+    const selected = catalog.adversaries.find((a) => a.id === advSel.value);
+    if (!selected) return;
+    const intentNames = selected.intents.map((i) => i.name).join(", ");
+    document.getElementById("adversary-description").textContent =
+      `Escalates +${selected.escalation_damage} dmg every ${selected.escalation_interval} rounds. Intents: ${intentNames}.`;
+  };
+
+  const syncAdversaryOptions = (selectedRuleset) => {
+    const allowedIds =
+      selectedRuleset.adversary_ids && selectedRuleset.adversary_ids.length > 0
+        ? new Set(selectedRuleset.adversary_ids)
+        : null;
+    const prevValue = advSel.value;
+    advSel.replaceChildren();
+    const filtered = catalog.adversaries.filter((a) => !allowedIds || allowedIds.has(a.id));
+    for (const a of filtered) {
+      const opt = document.createElement("option");
+      opt.value = a.id;
+      opt.textContent =
+        selectedRuleset.phase_module === "multi_phase"
+          ? `${a.name} (3-Act Security)`
+          : `${a.name} (${a.base_hp}+${a.hp_per_player}/p HP)`;
+      advSel.appendChild(opt);
+    }
+    if (allowedIds && allowedIds.has(prevValue)) {
+      advSel.value = prevValue;
+    } else if (selectedRuleset.default_adversary_id) {
+      advSel.value = selectedRuleset.default_adversary_id;
+    }
+    updateAdversaryInfo();
+  };
 
   const updateRulesetInfo = () => {
     const selected = catalog.rulesets.find((r) => r.id === rulesetSel.value);
@@ -78,6 +103,7 @@ function populateSetupForm(catalog) {
       `order: ${selected.turn_order_module}`,
       `coop: ${selected.coop_module}`,
       `identity: ${selected.identity_module}`,
+      `phase: ${selected.phase_module}`,
     ];
     for (const label of mods) {
       const chip = document.createElement("span");
@@ -85,14 +111,7 @@ function populateSetupForm(catalog) {
       chip.textContent = label;
       modBox.appendChild(chip);
     }
-  };
-
-  const updateAdversaryInfo = () => {
-    const selected = catalog.adversaries.find((a) => a.id === advSel.value);
-    if (!selected) return;
-    const intentNames = selected.intents.map((i) => i.name).join(", ");
-    document.getElementById("adversary-description").textContent =
-      `Escalates +${selected.escalation_damage} dmg every ${selected.escalation_interval} rounds. Intents: ${intentNames}.`;
+    syncAdversaryOptions(selected);
   };
 
   const syncHumanOptions = () => {
@@ -118,7 +137,6 @@ function populateSetupForm(catalog) {
   playersSel.addEventListener("change", syncHumanOptions);
 
   updateRulesetInfo();
-  updateAdversaryInfo();
   syncHumanOptions();
 }
 
@@ -315,6 +333,16 @@ function wireControls() {
   });
 
   document.getElementById("btn-deposit-pool").addEventListener("click", (ev) => {
+    const idx = ev.currentTarget.dataset.actionIndex;
+    if (idx !== "") dispatchAction(Number(idx));
+  });
+
+  document.getElementById("btn-bribe-cover").addEventListener("click", (ev) => {
+    const idx = ev.currentTarget.dataset.actionIndex;
+    if (idx !== "") dispatchAction(Number(idx));
+  });
+
+  document.getElementById("btn-cool-heat").addEventListener("click", (ev) => {
     const idx = ev.currentTarget.dataset.actionIndex;
     if (idx !== "") dispatchAction(Number(idx));
   });

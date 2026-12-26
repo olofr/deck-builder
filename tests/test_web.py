@@ -32,10 +32,18 @@ def test_static_assets_and_catalog(client: TestClient) -> None:
         "energy_gated_coop",
         "asymmetric_roles_coop",
         "asymmetric_gifting_coop",
+        "grand_heist_coop",
+        "grand_heist_pool_coop",
     } <= ruleset_ids
-    assert len(cat["roles"]) == 4
+    role_ids = {r["id"] for r in cat["roles"]}
+    assert {"role_striker", "role_safecracker", "role_fixer", "role_grifter", "role_wheelman"} <= (
+        role_ids
+    )
     assert "offense_skirmish" in cat["cards"]
-    assert "sentinel_alpha" in {a["id"] for a in cat["adversaries"]}
+    assert "tech_thermal_lance" in cat["cards"]
+    assert "heist" in cat["cards"]["tech_thermal_lance"]["phase_texts"]
+    adv_ids = {a["id"] for a in cat["adversaries"]}
+    assert {"sentinel_alpha", "grand_vault_security", "high_roller_syndicate"} <= adv_ids
 
 
 @pytest.mark.parametrize(
@@ -47,6 +55,8 @@ def test_static_assets_and_catalog(client: TestClient) -> None:
         "energy_gated_coop",
         "asymmetric_roles_coop",
         "asymmetric_gifting_coop",
+        "grand_heist_coop",
+        "grand_heist_pool_coop",
     ],
 )
 def test_match_play_and_ai_step_all_rulesets(client: TestClient, ruleset: str) -> None:
@@ -54,10 +64,9 @@ def test_match_play_and_ai_step_all_rulesets(client: TestClient, ruleset: str) -
         "/api/matches",
         json={
             "ruleset": ruleset,
-            "adversary": "sentinel_alpha",
             "players": 2,
             "humans": 1,
-            "ai_policy": "support",
+            "ai_policy": "coop",
             "seed": 42,
         },
     )
@@ -200,3 +209,54 @@ def test_web_roles_and_card_gifting_with_undo(client: TestClient) -> None:
     undone = client.post(f"/api/matches/{mid}/undo").json()
     assert undone["stats"]["state_hash"] == before_gift_hash
     assert undone["stats"]["gifts_given"] == 0
+
+
+def test_web_three_phase_heist_lifecycle(client: TestClient) -> None:
+    view = client.post(
+        "/api/matches",
+        json={
+            "ruleset": "grand_heist_coop",
+            "adversary": "grand_vault_security",
+            "players": 2,
+            "humans": 1,
+            "ai_policy": "coop",
+            "seed": 7,
+        },
+    ).json()
+    mid = view["match_id"]
+    assert view["theme_id"] == "heist"
+    assert view["phase_module"] == "multi_phase"
+    assert view["phase_id"] == "prepare"
+    assert view["allows_market_buy"] is True
+    assert [p["id"] for p in view["phases"]] == ["prepare", "heist", "escape"]
+    assert [p["status"] for p in view["phases"]] == ["active", "upcoming", "upcoming"]
+    assert view["players"][0]["role_name"] == "The Safecracker"
+    assert view["players"][1]["role_name"] == "The Fixer"
+
+    # Advance through 4 Prepare rounds into Act II: The Heist
+    guard = 0
+    while view["status"] == "ongoing" and view["phase_id"] == "prepare" and guard < 20:
+        if view["is_human_turn"]:
+            if view["can_play_all"]:
+                view = client.post(f"/api/matches/{mid}/action", json={"play_all": True}).json()
+            end_act = next(a for a in view["legal_actions"] if a["action_type"] == "end_turn")
+            view = client.post(
+                f"/api/matches/{mid}/action", json={"action_index": end_act["index"]}
+            ).json()
+        else:
+            view = client.post(f"/api/matches/{mid}/step-ai").json()
+        guard += 1
+
+    assert view["status"] == "ongoing"
+    assert view["phase_id"] == "heist"
+    assert view["allows_market_buy"] is False
+    assert [p["status"] for p in view["phases"]] == ["completed", "active", "upcoming"]
+
+    # Play hand in Act II and verify Undo works cleanly across phase state
+    if view["is_human_turn"] and view["can_play_all"]:
+        pre_hash = view["stats"]["state_hash"]
+        played = client.post(f"/api/matches/{mid}/action", json={"play_all": True}).json()
+        assert played["stats"]["state_hash"] != pre_hash
+        undone = client.post(f"/api/matches/{mid}/undo").json()
+        assert undone["stats"]["state_hash"] == pre_hash
+        assert undone["phase_id"] == "heist"

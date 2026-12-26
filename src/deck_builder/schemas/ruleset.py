@@ -40,6 +40,17 @@ class RulesetConfig(BaseModel):
     identity_module: Literal["symmetric", "asymmetric_roles"] = "symmetric"
     identity_params: dict[str, Any] = Field(default_factory=dict)
 
+    phase_module: Literal["single_stage", "multi_phase"] = "single_stage"
+    phase_params: dict[str, Any] = Field(default_factory=dict)
+
+    # Optional scenario content pack overrides (defaults to core_* files when None)
+    cards_file: str | None = None
+    adversaries_file: str | None = None
+    default_adversary_id: str | None = None
+    roles_file: str | None = None
+    phases_file: str | None = None
+    theme_id: str = "abstract"
+
     def initial_team_hp(self) -> int:
         return min(
             self.max_team_hp, self.starting_team_hp + self.team_hp_per_player * self.num_players

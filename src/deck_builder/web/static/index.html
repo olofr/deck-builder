@@ -50,6 +50,9 @@
         <!-- Banner for AI Turn / Hotseat Handoff / Alerts -->
         <div id="turn-banner" class="turn-banner hidden" role="status" aria-live="polite"></div>
 
+        <!-- Multi-Phase Act Progression Bar (shown for multi_phase rulesets) -->
+        <section id="phase-tracker" class="surface-panel phase-panel hidden" aria-label="Phase Progression"></section>
+
         <!-- Top Status: Adversary + Shared Team State -->
         <section class="status-band" aria-label="Adversary and Team Status">
           <div id="adversary-panel" class="surface-panel adversary-panel"></div>
@@ -60,7 +63,7 @@
         <section class="surface-panel market-panel" aria-label="Card Market">
           <div class="section-header">
             <div>
-              <h2 class="section-title">Market</h2>
+              <h2 id="market-title" class="section-title">Market</h2>
               <p id="market-subtitle" class="section-subtitle"></p>
             </div>
             <div id="market-meta" class="market-meta"></div>
@@ -78,6 +81,12 @@
           <div class="playmat-header">
             <div id="active-player-resources" class="resource-strip"></div>
             <div id="playmat-controls" class="playmat-controls">
+              <button id="btn-bribe-cover" class="btn btn-subtle hidden" type="button">
+                Bribe Cover
+              </button>
+              <button id="btn-cool-heat" class="btn btn-subtle hidden" type="button">
+                Cool Heat
+              </button>
               <button id="btn-withdraw-pool" class="btn btn-subtle hidden" type="button">
                 Withdraw +1 Trade
               </button>

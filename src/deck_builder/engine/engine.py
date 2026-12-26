@@ -42,9 +42,6 @@ class GameEngine:
     def init_game(self, seed: int, record_log: bool = False) -> tuple[GameState, DeterministicRNG]:
         rng = DeterministicRNG(seed)
         adv_hp = self.adversary_def.total_hp(self.ruleset.num_players)
-        intent_deck = [i.id for i in self.adversary_def.intents]
-        rng.shuffle(intent_deck)
-        first_intent = intent_deck.pop()
 
         state = GameState(
             seed=seed,
@@ -62,12 +59,16 @@ class GameEngine:
                 hp=adv_hp,
                 max_hp=adv_hp,
                 threat=0,
-                intent_deck=intent_deck,
+                intent_deck=[],
                 intent_discard=[],
-                next_intent_id=first_intent,
+                next_intent_id="",
             ),
             record_log=record_log,
         )
+
+        # Initialize phase state (no-op for single_stage; Act I for multi_phase)
+        self.modules.phase.setup_phases(state, self.bundle.phase_set, self.ruleset)
+        self._reset_adversary_intents_for_phase(state, rng)
 
         # Assign symmetric or asymmetric player roles
         self.modules.identity.assign_roles(state, self.bundle.role_set, self.ruleset, rng)
@@ -90,6 +91,20 @@ class GameEngine:
         state.turn_queue = self.modules.turn_order.build_round_queue(self.ruleset.num_players, rng)
         self._advance_to_next_player_or_terminal(state, rng)
         return state, rng
+
+    def _reset_adversary_intents_for_phase(self, state: GameState, rng: DeterministicRNG) -> None:
+        """Build and shuffle the adversary intent deck filtered to the active phase."""
+        matching = [
+            i.id
+            for i in self.adversary_def.intents
+            if not i.phases or (state.phase_id and state.phase_id in i.phases)
+        ]
+        if not matching:
+            matching = [i.id for i in self.adversary_def.intents]
+        rng.shuffle(matching)
+        state.adversary.intent_deck = matching
+        state.adversary.intent_discard = []
+        state.adversary.next_intent_id = state.adversary.intent_deck.pop()
 
     def get_legal_actions(self, state: GameState) -> list[Action]:
         if state.status != "ongoing":
@@ -149,19 +164,23 @@ class GameEngine:
                     )
                 )
 
-        # 3. Market buys & optional co-op market gifts
-        buy_actions = self.modules.market.get_buy_actions(state, player, self.cards_by_id)
-        actions.extend(buy_actions)
-        actions.extend(
-            self.modules.coop.get_gift_actions(
-                state, player, buy_actions, self.cards_by_id, self.ruleset.coop_params
+        # 3. Market buys & optional co-op market gifts (only when market is open in current phase)
+        if self.modules.phase.allows_market_buy(state, self.bundle.phase_set):
+            buy_actions = self.modules.market.get_buy_actions(state, player, self.cards_by_id)
+            actions.extend(buy_actions)
+            actions.extend(
+                self.modules.coop.get_gift_actions(
+                    state, player, buy_actions, self.cards_by_id, self.ruleset.coop_params
+                )
             )
-        )
 
-        # 4. Co-op module actions (e.g., shared pool deposit/withdraw)
+        # 4. Phase-specific improvised actions (e.g., spending cash for cover/heat when market is closed)
+        actions.extend(self.modules.phase.get_phase_actions(state, player, self.bundle.phase_set))
+
+        # 5. Co-op module actions (e.g., shared pool deposit/withdraw)
         actions.extend(self.modules.coop.get_coop_actions(state, player, self.ruleset.coop_params))
 
-        # 5. End turn is always legal
+        # 6. End turn is always legal
         actions.append(Action(action_type=ActionType.END_TURN))
         return actions
 
@@ -181,7 +200,11 @@ class GameEngine:
             ActionType.BUY_ALWAYS_AVAILABLE,
             ActionType.BUY_FOR_ALLY,
         ):
+            if not self.modules.phase.allows_market_buy(state, self.bundle.phase_set):
+                raise ValueError("Market purchases are closed during the current phase")
             self._apply_buy(state, player, action, rng)
+        elif action.action_type in (ActionType.BRIBE_COVER, ActionType.COOL_HEAT):
+            self.modules.phase.apply_phase_action(state, player, action, self.bundle.phase_set)
         elif action.action_type in (ActionType.DEPOSIT_TRADE, ActionType.WITHDRAW_TRADE):
             self.modules.coop.apply_coop_action(state, player, action, self.ruleset.coop_params)
         elif action.action_type == ActionType.END_TURN:
@@ -193,6 +216,16 @@ class GameEngine:
         self._check_terminal(state)
         if state.status == "ongoing":
             self._record_market_offers(state)
+
+    def _apply_combat(self, state: GameState, amount: int, rng: DeterministicRNG) -> int:
+        return self.modules.phase.apply_combat_output(
+            state,
+            amount,
+            self.bundle.phase_set,
+            self.ruleset,
+            rng,
+            self._reset_adversary_intents_for_phase,
+        )
 
     def _make_effect_ctx(
         self,
@@ -210,6 +243,7 @@ class GameEngine:
             draw_fn=self.modules.cycling.draw_cards,
             target_player_idx=target_player_idx,
             max_shared_trade=int(self.ruleset.coop_params.get("max_shared_trade", 8)),
+            apply_combat_fn=lambda amt: self._apply_combat(state, amt, rng),
         )
 
     def _resolve_role_effects(
@@ -251,6 +285,8 @@ class GameEngine:
 
         ctx = self._make_effect_ctx(state, player, rng, action.target_player)
         resolve_effects(ctx, cdef.primary_effects)
+        if state.phase_id and state.phase_id in cdef.phase_effects:
+            resolve_effects(ctx, cdef.phase_effects[state.phase_id])
         self._check_ally_synergies(state, player, rng, action.target_player)
         self.modules.identity.on_card_played(
             state,
@@ -431,18 +467,17 @@ class GameEngine:
         if player.pending_bonus_combat > 0:
             bonus = player.pending_bonus_combat
             player.pending_bonus_combat = 0
-            dealt = min(state.adversary.hp, bonus)
-            state.adversary.hp -= dealt
-            state.telemetry.damage_dealt_total += dealt
-            state.log(f"Applies +{dealt} ally-assisted Combat")
+            self._apply_combat(state, bonus, rng)
 
-        # Activate persistent bases at start of turn
+        # Activate persistent bases at start of turn (including phase-specific bonuses)
         ctx = self._make_effect_ctx(state, player, rng)
         for base in player.bases:
             base.ally_triggered = False
             cdef = self.cards_by_id[base.card_id]
             state.log(f"Base activates: {cdef.name}")
             resolve_effects(ctx, cdef.primary_effects)
+            if state.phase_id and state.phase_id in cdef.phase_effects:
+                resolve_effects(ctx, cdef.phase_effects[state.phase_id])
         self._check_ally_synergies(state, player, rng, None)
 
         self._check_terminal(state)
@@ -450,6 +485,8 @@ class GameEngine:
             self._record_market_offers(state)
 
     def _record_market_offers(self, state: GameState) -> None:
+        if not self.modules.phase.allows_market_buy(state, self.bundle.phase_set):
+            return
         player = state.active_player()
         affordable = self.modules.market.affordable_card_ids(state, player, self.cards_by_id)
         for cid in affordable:
@@ -461,6 +498,16 @@ class GameEngine:
         while state.status == "ongoing":
             if not state.turn_queue:
                 self.hooks.emit(state, GameEvent(EventType.ON_ROUND_END))
+                self.modules.phase.on_round_end(
+                    state,
+                    self.bundle.phase_set,
+                    self.ruleset,
+                    rng,
+                    self._reset_adversary_intents_for_phase,
+                )
+                self._check_terminal(state)
+                if state.status != "ongoing":
+                    return
                 state.round_num += 1
                 if state.round_num > self.ruleset.max_rounds:
                     state.status = "defeat"
@@ -586,7 +633,11 @@ class GameEngine:
     def _check_terminal(self, state: GameState) -> None:
         if state.status != "ongoing":
             return
-        if state.adversary.hp <= 0:
+        if state.phase_completed_all:
+            state.status = "victory"
+            state.end_reason = "all_phases_completed"
+            state.log("Victory: All phases completed!")
+        elif not state.phase_id and state.adversary.hp <= 0:
             state.adversary.hp = 0
             state.status = "victory"
             state.end_reason = "adversary_defeated"

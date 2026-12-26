@@ -65,7 +65,21 @@ class HumanCLIAgent(Agent):
             (state.round_num - 1) // self.adversary_def.escalation_interval
         ) * self.adversary_def.escalation_damage + (state.adversary.threat // 3)
 
+        phase_line = ""
+        if state.phase_id:
+            if state.phase_target > 0:
+                phase_line = (
+                    f"Phase: [bold yellow]{state.phase_id.upper()}[/bold yellow] "
+                    f"(Progress {state.phase_progress}/{state.phase_target}, Phase Round {state.phase_round})\n"
+                )
+            else:
+                phase_line = (
+                    f"Phase: [bold yellow]{state.phase_id.upper()}[/bold yellow] "
+                    f"(Prep Intel {state.phase_progress}, Phase Round {state.phase_round})\n"
+                )
+
         header = (
+            f"{phase_line}"
             f"[bold]Round {state.round_num}[/bold] | Active: [bold green]P{player.player_id}[/bold green] | "
             f"Team HP: [bold red]{state.team_hp}/{state.max_team_hp}[/bold red] | "
             f"Shield: [cyan]{state.team_shield}[/cyan] | Shared Trade Pool: [yellow]{state.shared_trade_pool}[/yellow]\n"

@@ -63,7 +63,7 @@ def cmd_validate(cards: Path | None, adversaries: Path | None) -> None:
             f"[dim](econ={rcfg.economy_module}, market={rcfg.market_module}, "
             f"cycle={rcfg.cycling_module}, order={rcfg.turn_order_module}, "
             f"coop={rcfg.coop_module}, identity={rcfg.identity_module}, "
-            f"hash={bundle.content_hash})[/dim]"
+            f"phase={rcfg.phase_module}, hash={bundle.content_hash})[/dim]"
         )
 
 

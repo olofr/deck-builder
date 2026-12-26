@@ -1,0 +1,62 @@
+name: Grand Caper Crew Roles
+version: 0.1.0
+roles:
+  - id: role_safecracker
+    name: The Safecracker
+    description: Vault-cracking prodigy who amplifies Tech gadgets to tear through vault locks.
+    preferred_faction: tech
+    starter_deck:
+      heist_dirty_cash: 6
+      heist_casing_notes: 2
+      heist_earpiece: 1
+      heist_stethoscope_rig: 1
+    passive_trigger: on_first_faction_play
+    passive_faction: tech
+    passive_effects:
+      - kind: gain_combat
+        amount: 2
+
+  - id: role_fixer
+    name: The Fixer
+    description: Back-channel broker who banks bribe money into the crew's shared cash stash every turn.
+    preferred_faction: insider
+    starter_deck:
+      heist_dirty_cash: 6
+      heist_casing_notes: 1
+      heist_earpiece: 2
+      heist_black_book: 1
+    passive_trigger: on_turn_start
+    passive_effects:
+      - kind: contribute_trade_pool
+        amount: 1
+        target: team
+
+  - id: role_grifter
+    name: The Grifter
+    description: Smooth-talking con artist who keeps cards flowing and sets up teammates for big plays.
+    preferred_faction: crew
+    starter_deck:
+      heist_dirty_cash: 6
+      heist_casing_notes: 1
+      heist_earpiece: 2
+      heist_velvet_alibi: 1
+    passive_trigger: on_first_faction_play
+    passive_faction: crew
+    passive_effects:
+      - kind: ally_trade
+        amount: 1
+        target: ally
+
+  - id: role_wheelman
+    name: The Wheelman
+    description: Ice-cold getaway driver providing steady crew cover and explosive escape momentum.
+    preferred_faction: escape
+    starter_deck:
+      heist_dirty_cash: 6
+      heist_casing_notes: 1
+      heist_earpiece: 2
+      heist_tuned_ignition: 1
+    passive_trigger: on_turn_start
+    passive_effects:
+      - kind: gain_shield
+        amount: 2
