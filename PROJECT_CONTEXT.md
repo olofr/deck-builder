@@ -95,7 +95,8 @@ Each row represents an axis we want to experiment with by swapping a single modu
 | **Deck Cycling** | Standard reshuffle of discard into draw pile | No-shuffle stack ordering (flip discard onto draw pile preserving order); exhaust-heavy decks |
 | **Collaboration** | Direct buff/assist cards + cross-player Base faction synergy | Shared resource pool / Trade banking (`shared_pool`); market card gifting to ally discard (`card_gifting`); reaction cards played on allies' turns |
 | **Player Identity** | Symmetric starting decks (`symmetric`) | Asymmetric cooperative roles (`asymmetric_roles`: unique signature starter cards + deterministic passive triggers) |
-| **Adversary / Crisis** | Single Boss with cycling telegraphed intent deck | Multi-target enemies + locations; escalating crisis deck; deck-polluting clutter cards |
+| **Phase Progression** | Single-stage adversary battle (`single_stage`) | Multi-phase scenario progression (`multi_phase`: fixed-round prep + progress-target execution phases, market gating, `phase_effects`, improvised cash actions, phase-scoped intents) |
+| **Adversary / Crisis** | Single Boss with cycling telegraphed intent deck | Multi-target enemies + locations; escalating crisis deck; phase-scoped security responses; deck-polluting clutter cards |
 
 ---
 
@@ -104,7 +105,7 @@ Each row represents an axis we want to experiment with by swapping a single modu
 ### 5.1 Agent Tiers
 - **Tier 0 — Random Valid Bot**: Picks uniformly from legal actions. Used for invariant fuzzing, crash detection, and infinite-loop checks.
 - **Tier 1 — Configurable Heuristic Bot**: Scores legal actions using parameterized weights (economy vs. tempo vs. defense vs. team assist) and buy-priority curves.
-- **Tier 2 — Role-Aware / Cooperative Heuristic Bot**: Coordinates complementary team roles (e.g., Striker + Support + Balanced), aligns purchases with assigned role specialization, manages shared pools, and evaluates market card gifting to teammates.
+- **Tier 2 — Role-Aware / Cooperative Heuristic Bot**: Coordinates complementary team roles (e.g., Striker + Support + Balanced), aligns purchases with assigned role specialization, manages shared pools, evaluates market card gifting to teammates, and adapts card scoring to active/upcoming phases.
 - **Tier 3 — Lookahead / Search Bot** *(future)*: Beam search or Monte Carlo tree search over short horizons to approximate high-skill human play and uncover hidden combo ceilings.
 
 ### 5.2 Key Balance Metrics
@@ -123,15 +124,15 @@ Every simulation batch outputs structured telemetry (JSON/CSV + terminal tables;
 
 ### 5.3 Experimental Rigor
 - **Paired-Seed A/B Testing**: Compare candidate card tweaks or rule modules on the exact same seed list to minimize Monte Carlo variance.
-- **Sensitivity Sweeps**: Sweep a card's cost (`cost ± 1`) or primary effect magnitude (`val ± 1`) and measure win-rate + acquire-rate elasticity.
+- **Sensitivity Sweeps**: Sweep a card's cost (`cost ± 1`) or primary effect magnitude (`val ± 1`) and measure win-rate and acquire-rate elasticity.
 
 ---
 
 ## 6. Locked-In Design Decisions
 
 - [x] **Tech Stack**: **Python 3.12** (`Pydantic` for schemas/validation, `PyYAML` for data files, `Click` + `Rich` for CLI/tables, `Pytest` + `Ruff` for testing/linting, lightweight `dataclass(slots=True)` in the hot simulation loop; optional `Polars`/`Jupyter` extra for notebook analysis).
-- [x] **Core Play Loop Flavor**: **Play-whole-hand trade-row baseline** (cards generate Trade + Combat + Shield/Heal + Assist, rotating 5-slot Trade Row + unlimited basic card, Faction Synergy triggers, optional Scrap abilities, and persistent Bases/Outposts) — with economy, market, cycling, turn order, co-op, and identity layers implemented as **swappable rule modules**.
-- [x] **Theme / Setting (v0.1)**: **Abstract literal placeholders** (`Starter Trade`, `Starter Attack`, `Starter Assist`, `Basic Trader`, etc. across 4 literal factions: `offense`, `economy`, `utility`, `defense`, plus `neutral` starter/basic/clutter cards) to keep tuning focused on mechanics and math.
+- [x] **Core Play Loop Flavor**: **Play-whole-hand trade-row baseline** (cards generate Trade + Combat + Shield/Heal + Assist, rotating 5-slot Trade Row + unlimited basic card, Faction Synergy triggers, optional Scrap abilities, and persistent Bases/Outposts) — with economy, market, cycling, turn order, co-op, identity, and phase progression layers implemented as **swappable rule modules**.
+- [x] **Theme / Setting (v0.1+)**: Abstract literal baseline (`core_set.yaml`) preserved alongside data-driven themed scenarios (`content/cards/heist_set.yaml`, `content/phases/grand_heist_phases.yaml`, `content/roles/heist_crew.yaml`, `content/adversaries/heist_security.yaml`) loaded purely via `RulesetConfig` content pointers.
 - [x] **First Playable Interface**: **CLI first** (`decksim play`, `decksim sim`, `decksim compare`, `decksim sweep`, `decksim replay`, `decksim validate`), followed by zero-build FastAPI tabletop web UI (`decksim web`).
 
 ---
@@ -145,3 +146,4 @@ Every simulation batch outputs structured telemetry (JSON/CSV + terminal tables;
 | 2026-11-28 | Enforced self-contained mechanical vocabulary and added `GLOSSARY.md` | Keeps design docs, rulesets, and code self-contained and unambiguous without referencing existing external games. |
 | 2026-11-29 | Added zero-build FastAPI + Vanilla HTML/CSS/ES-module playable tabletop web UI (`decksim web`) | Provides tactile playtesting for solo+AI and local hotseat directly backed by `GameEngine` with zero duplicated rules or Node toolchain overhead. |
 | 2026-12-13 | Added swappable `identity_module` (`asymmetric_roles` via `content/roles/core_roles.yaml`) and `card_gifting` co-op module (`BUY_FOR_ALLY`) | Enables asymmetric team specialization and cross-player deck building while keeping `MarketModule`, `CoopModule`, and `IdentityModule` decoupled and preserving exact card UID conservation. |
+| 2026-12-26 | Added swappable `phase_module` (`multi_phase`), scenario content pointers on `RulesetConfig`, card `phase_effects`, and the 3-Act Heist scenario (`grand_heist_coop` & `grand_heist_pool_coop`) | Enables multi-act games (Prepare → The Heist → The Escape) where early drafting of Crew, Tech, Insiders, and Escape cards pays off in later closed-market execution acts—without hardcoding theme logic into `engine/`. |

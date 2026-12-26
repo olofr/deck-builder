@@ -1,0 +1,43 @@
+name: The Grand Caper — Shared Stash & Turn Deck
+description: Modular variant of the 3-phase heist swapping card gifting for a Shared Cash Stash, no-shuffle deck stacking, and a randomized turn-order deck.
+num_players: 2
+starting_team_hp: 18
+team_hp_per_player: 6
+max_team_hp: 38
+hand_size: 5
+max_rounds: 15
+max_actions_per_turn: 60
+max_threat: 9
+
+theme_id: heist
+cards_file: heist_set.yaml
+adversaries_file: heist_security.yaml
+default_adversary_id: grand_vault_security
+roles_file: heist_crew.yaml
+phases_file: grand_heist_phases.yaml
+
+economy_module: play_whole_hand
+economy_params: {}
+
+market_module: trade_row
+market_params:
+  row_size: 5
+
+cycling_module: no_shuffle_stack
+turn_order_module: turn_order_deck
+
+coop_module: shared_pool
+coop_params:
+  cross_player_faction_synergy: true
+  max_shared_trade: 8
+
+identity_module: asymmetric_roles
+identity_params:
+  role_order:
+    - role_safecracker
+    - role_fixer
+    - role_grifter
+    - role_wheelman
+
+phase_module: multi_phase
+phase_params: {}

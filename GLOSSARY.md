@@ -35,6 +35,7 @@
 - **Outpost**: Defensive variant of a Base that automatically intercepts incoming adversary damage before Team Shield or Team HP are affected.
 - **Clutter**: Unplayable negative card injected into player decks by adversary intents. Occupies hand slots until discarded or removed by deck-thinning effects.
 - **Primary Effects**: Atomic effects resolved immediately whenever a card is played (or at turn start for persistent Bases/Outposts).
+- **Phase-Scoped Effects (`phase_effects`)**: Bonus atomic effects on a card keyed by active phase ID (e.g., `prepare`, `heist`, `escape`). They fire automatically alongside Primary Effects whenever the card is played (or a persistent Base/Outpost activates) during that matching phase, rewarding players for drafting tools tailored to upcoming phases.
 - **Faction Synergy (Ally Effects)**: Bonus effects on a card that trigger once per turn when at least two cards of the same non-neutral Faction are simultaneously in play. With `cross_player_faction_synergy` enabled, teammates' active Bases and Outposts count toward this threshold.
 - **Scrap Ability**: Optional ability on an in-play card that permanently moves the card to Trash in exchange for an immediate burst effect.
 - **Deck Thinning**: Effect that moves a low-value card (prioritizing Clutter, then starter cards) from a player's Discard Pile or Hand to Trash, raising average draw quality.
@@ -46,11 +47,18 @@
 
 Cards are assigned a Faction tag that drives **Faction Synergy** triggers and organizes mechanical archetypes:
 
+### Abstract Core Factions
 - **`neutral`**: Starter cards, always-available basic market cards, and Clutter cards. Neutral cards do not trigger Faction Synergy.
 - **`offense`**: Focuses on Combat output, offensive Bases, and high-damage finishers.
 - **`economy`**: Focuses on Trade generation, Shared Trade Pool contributions, and teammate Trade assists.
 - **`utility`**: Focuses on self/ally card draw, deck thinning (scrapping weak cards), and Threat reduction.
 - **`defense`**: Focuses on Team Shield, Team HP healing, and defensive Outposts that intercept incoming adversary damage.
+
+### Heist Scenario Specialty Factions
+- **`crew`**: Recruited heist specialists (pickpockets, acrobats, forgers, enforcers, mastermind) combining versatile progress, card draw, assists, and cover.
+- **`tech`**: Vault-cracking gadgets and persistent surveillance rigs (lockpicks, blueprints, camera loops, wiretaps, signal jammers, thermal lance) that surge during **Act II: The Heist**.
+- **`insider`**: Bribed inside contacts (valet, waiter, night watchman, vault clerk, corrupt dispatcher) providing early cash flow during **Act I: Prepare**, persistent outpost protection, and Heat reduction.
+- **`escape`**: Getaway vehicles, smoke screens, forged passports, and alley routes that surge during **Act III: The Escape** to clear the final perimeter.
 
 ---
 
@@ -79,13 +87,21 @@ Cards are assigned a Faction tag that drives **Faction Synergy** triggers and or
 
 ### 5.6 Player Identity Modules
 - **Symmetric (`symmetric`)**: Every player begins with the identical starter deck defined in the card set and has no per-role passive ability.
-- **Asymmetric Roles (`asymmetric_roles`)**: Assigns each player a distinct data-driven role (`Striker`, `Quartermaster`, `Tactician`, `Guardian`) with a unique signature starter card, a preferred faction specialization, and a deterministic passive trigger (`on_turn_start` or `on_first_faction_play` once per turn).
+- **Asymmetric Roles (`asymmetric_roles`)**: Assigns each player a distinct data-driven role from the scenario's `roles_file` (e.g., `Striker`, `Quartermaster`, `Tactician`, `Guardian` in the abstract core set, or `Safecracker`, `The Fixer`, `The Grifter`, `Wheelman` in the heist scenario) with a unique signature starter card, a preferred faction specialization, and a deterministic passive trigger (`on_turn_start` or `on_first_faction_play` once per turn).
+
+### 5.7 Phase Progression Modules
+- **Single Stage (`single_stage`)**: Standard single-phase match where Combat directly reduces Adversary HP and the market stays open for the entire match.
+- **Multi-Phase Progression (`multi_phase`)**: Runs a data-driven sequence of phases defined in `phases_file` (e.g., `prepare -> heist -> escape`). Each phase configures:
+  - **Transition Kind**: Either `fixed_rounds` (lasts `duration_rounds` rounds, banking Combat as Prep Intel with partial carryover into the next phase) or `progress_target` (Combat fills `phase_progress` until reaching `target_progress_base + target_progress_per_player * N`, immediately advancing to the next phase or declaring `all_phases_completed` victory on the final phase).
+  - **Market Gating (`allow_market_buy`)**: Controls whether players can draft/gift cards from the market during that phase (open during Prepare, closed during Heist & Escape).
+  - **Improvised Cash Actions**: When configured on a closed-market phase, spare Trade/Cash can be spent on `bribe_cover` (`+Team Shield`) or `cool_heat` (`-Threat/Heat`), keeping economic cards useful after drafting ends.
+  - **Phase-Scoped Adversary Intents**: Adversary intents with a non-empty `phases` list are filtered to match the active phase and reshuffled on each phase transition.
 
 ---
 
 ## 6. Adversary Mechanics
 
-- **Telegraphed Intent**: The Adversary draws from a shuffling deck of Intent cards and reveals its upcoming Intent in advance so the team can plan defense, healing, and threat reduction.
+- **Telegraphed Intent**: The Adversary draws from a shuffling deck of Intent cards (filtered to the active phase under `multi_phase`) and reveals its upcoming Intent in advance so the team can plan defense, healing, and threat reduction.
 - **Round & Threat Escalation**: Incoming adversary damage increases every `escalation_interval` rounds and scales upward with accumulated Threat, creating a natural clock that prevents indefinite stalling.
 - **Siege (`destroy_base`)**: Adversary damage that targets Outposts first, then non-Outpost Bases, before overflowing to Team Shield and Team HP.
 - **Market Wipe (`wipe_market`)**: Adversary effect that trashes face-up market cards (and refills slots in Trade Row mode), disrupting planned acquisitions.

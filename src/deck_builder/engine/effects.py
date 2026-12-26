@@ -21,6 +21,7 @@ class EffectContext:
     draw_fn: Callable[[GameState, PlayerState, int, DeterministicRNG], list[CardInstance]]
     target_player_idx: int | None = None
     max_shared_trade: int = 8
+    apply_combat_fn: Callable[[int], int] | None = None
 
 
 EffectHandler = Callable[[EffectContext, EffectDef], None]
@@ -36,10 +37,13 @@ def _pick_ally(ctx: EffectContext) -> PlayerState | None:
 
 
 def _deal_combat_to_adversary(ctx: EffectContext, amount: int) -> None:
-    dealt = min(ctx.state.adversary.hp, amount)
-    ctx.state.adversary.hp -= dealt
-    ctx.state.telemetry.damage_dealt_total += dealt
-    ctx.state.log(f"Deals {dealt} combat (Adversary HP: {ctx.state.adversary.hp})")
+    if ctx.apply_combat_fn is not None:
+        dealt = ctx.apply_combat_fn(amount)
+    else:
+        dealt = min(ctx.state.adversary.hp, amount)
+        ctx.state.adversary.hp -= dealt
+        ctx.state.telemetry.damage_dealt_total += dealt
+        ctx.state.log(f"Deals {dealt} combat (Adversary HP: {ctx.state.adversary.hp})")
     ctx.hooks.emit(
         ctx.state,
         GameEvent(EventType.ON_DAMAGE_DEALT, player_id=ctx.player.player_id, amount=dealt),
@@ -206,6 +210,8 @@ EFFECT_HANDLERS: dict[EffectKind, EffectHandler] = {
 
 def resolve_effects(ctx: EffectContext, effects: list[EffectDef]) -> None:
     for eff in effects:
-        if ctx.state.adversary.hp <= 0:
+        if ctx.state.phase_completed_all or (
+            not ctx.state.phase_id and ctx.state.adversary.hp <= 0
+        ):
             break
         EFFECT_HANDLERS[eff.kind](ctx, eff)

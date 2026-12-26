@@ -194,3 +194,96 @@ def test_card_gifting_buys_into_ally_discard_and_enforces_limit() -> None:
     ]
     assert remaining_gifts == []
     assert_invariants(state)
+
+
+def test_multi_phase_heist_progression_and_phase_mechanics() -> None:
+    bundle = load_bundle(ruleset="grand_heist_coop", num_players=2)
+    engine = GameEngine(bundle)
+    state, rng = engine.init_game(seed=30)
+
+    # Act I: Prepare starts with market open and prepare-scoped security intent
+    assert state.phase_id == "prepare"
+    assert state.phase_index == 0
+    assert state.phase_round == 1
+    assert engine.modules.phase.allows_market_buy(state, bundle.phase_set) is True
+    assert "prepare" in engine.intents_by_id[state.adversary.next_intent_id].phases
+
+    # Combat during Prepare banks Prep Intel without reducing adversary HP
+    p0 = state.players[0]
+    adv_hp_before = state.adversary.hp
+    while p0.hand:
+        state.trash.append(p0.hand.pop())
+    p0.hand.append(state.allocate_card("tech_lockpicks"))  # +2 primary, +3 in heist only
+    engine.apply_action(
+        state, Action(ActionType.PLAY_CARD, card_index=0, card_id="tech_lockpicks"), rng
+    )
+    # P0 is The Safecracker (first TECH play grants +2 combat), so 2 + 2 = 4 Prep Intel (no heist +3!)
+    assert state.phase_progress == 4
+    assert state.adversary.hp == adv_hp_before
+
+    # Advance through all 4 Prepare rounds -> auto-transitions to Act II: The Heist
+    while state.phase_id == "prepare" and state.status == "ongoing":
+        engine.apply_action(state, Action(ActionType.END_TURN), rng)
+
+    assert state.status == "ongoing"
+    assert state.phase_id == "heist"
+    assert state.phase_index == 1
+    assert state.phase_progress == 2  # floor(4 / 2) Prep Intel carried over
+    assert state.phase_target == bundle.phase_set.phases[1].target_progress(2)  # type: ignore[union-attr]
+    assert engine.modules.phase.allows_market_buy(state, bundle.phase_set) is False
+    assert "heist" in engine.intents_by_id[state.adversary.next_intent_id].phases
+
+    # Market buys are disallowed in Act II, while Bribe Cover & Cool Heat are available with Cash
+    active = state.active_player()
+    active.trade = 7
+    state.adversary.threat = 3
+    legal = engine.get_legal_actions(state)
+    assert not any(
+        a.action_type
+        in (ActionType.BUY_MARKET, ActionType.BUY_ALWAYS_AVAILABLE, ActionType.BUY_FOR_ALLY)
+        for a in legal
+    )
+    bribe_act = next(a for a in legal if a.action_type == ActionType.BRIBE_COVER)
+    shield_before = state.team_shield
+    engine.apply_action(state, bribe_act, rng)
+    assert state.team_shield == shield_before + 2
+    assert active.trade == 4
+
+    cool_act = next(
+        a for a in engine.get_legal_actions(state) if a.action_type == ActionType.COOL_HEAT
+    )
+    engine.apply_action(state, cool_act, rng)
+    assert state.adversary.threat == 2
+    assert active.trade == 0
+
+    # Playing a TECH card in Act II triggers its heist phase_effects (+3 extra)
+    while active.hand:
+        state.trash.append(active.hand.pop())
+    active.role_passive_used_this_turn = True  # isolate base + phase_effects
+    active.hand.append(state.allocate_card("tech_lockpicks"))
+    prog_before = state.phase_progress
+    engine.apply_action(
+        state, Action(ActionType.PLAY_CARD, card_index=0, card_id="tech_lockpicks"), rng
+    )
+    assert state.phase_progress == prog_before + 5  # 2 primary + 3 heist bonus
+
+    # Push Act II progress across target -> immediately transitions to Act III: The Escape
+    state.phase_progress = state.phase_target - 1
+    active.hand.append(state.allocate_card("tech_lockpicks"))
+    engine.apply_action(
+        state, Action(ActionType.PLAY_CARD, card_index=0, card_id="tech_lockpicks"), rng
+    )
+    assert state.phase_id == "escape"
+    assert state.phase_index == 2
+    assert "escape" in engine.intents_by_id[state.adversary.next_intent_id].phases
+
+    # Push Act III progress across target -> immediate all_phases_completed victory!
+    state.phase_progress = state.phase_target - 1
+    active.hand.append(state.allocate_card("escape_alley_map"))  # escape: +3 progress
+    engine.apply_action(
+        state, Action(ActionType.PLAY_CARD, card_index=0, card_id="escape_alley_map"), rng
+    )
+    assert state.phase_completed_all is True
+    assert state.status == "victory"
+    assert state.end_reason == "all_phases_completed"
+    assert_invariants(state)

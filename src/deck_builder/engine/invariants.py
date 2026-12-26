@@ -64,8 +64,17 @@ def assert_invariants(state: GameState) -> None:
         )
     if state.adversary.threat < 0:
         raise InvariantViolation(f"Negative threat: {state.adversary.threat}")
+    if state.phase_progress < 0 or state.phase_target < 0 or state.phase_round < 1:
+        raise InvariantViolation("Phase counters out of bounds")
 
-    if state.status == "victory" and state.adversary.hp != 0:
-        raise InvariantViolation("Victory state requires adversary.hp == 0")
-    if state.status == "ongoing" and (state.adversary.hp == 0 or state.team_hp == 0):
-        raise InvariantViolation("Ongoing state cannot have 0 adversary HP or 0 team HP")
+    is_multi_phase = bool(state.phase_id)
+    if state.status == "victory":
+        if is_multi_phase and not state.phase_completed_all:
+            raise InvariantViolation("Multi-phase victory requires phase_completed_all")
+        if not is_multi_phase and state.adversary.hp != 0:
+            raise InvariantViolation("Single-stage victory requires adversary.hp == 0")
+    if state.status == "ongoing":
+        if state.team_hp == 0 or state.phase_completed_all:
+            raise InvariantViolation("Ongoing state cannot have 0 team HP or completed all phases")
+        if not is_multi_phase and state.adversary.hp == 0:
+            raise InvariantViolation("Ongoing single-stage state cannot have 0 adversary HP")

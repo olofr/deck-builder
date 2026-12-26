@@ -35,20 +35,76 @@ from deck_builder.web.schemas import (
     MarketView,
     MatchSummaryStats,
     MatchView,
+    PhaseStepView,
     PlayerView,
 )
 
 
 def build_catalog() -> CatalogResponse:
     """Return available rulesets, adversaries, roles, policies, and card metadata."""
-    card_set = load_card_set()
-    adv_set = load_adversary_set()
-    role_set = load_role_set()
     rulesets_dir = DEFAULT_CONTENT_DIR / "rulesets"
+
+    cards_by_id: dict[str, CardMetadataView] = {}
+    adversaries_by_id: dict[str, CatalogAdversaryInfo] = {}
+    roles_by_id: dict[str, CatalogRoleInfo] = {}
+    adv_ids_by_file: dict[str, list[str]] = {}
+
+    def _register_cards(filename: str) -> None:
+        cset = load_card_set(DEFAULT_CONTENT_DIR / "cards" / filename)
+        for c in cset.cards:
+            cards_by_id.setdefault(c.id, _card_to_metadata(c))
+
+    def _register_adversaries(filename: str) -> list[str]:
+        if filename in adv_ids_by_file:
+            return adv_ids_by_file[filename]
+        aset = load_adversary_set(DEFAULT_CONTENT_DIR / "adversaries" / filename)
+        ids: list[str] = []
+        for a in aset.adversaries:
+            ids.append(a.id)
+            adversaries_by_id.setdefault(
+                a.id,
+                CatalogAdversaryInfo(
+                    id=a.id,
+                    name=a.name,
+                    base_hp=a.base_hp,
+                    hp_per_player=a.hp_per_player,
+                    escalation_interval=a.escalation_interval,
+                    escalation_damage=a.escalation_damage,
+                    intents=[
+                        CatalogIntentInfo(
+                            id=i.id,
+                            name=i.name,
+                            summary=i.summary_text(),
+                            phases=list(i.phases),
+                        )
+                        for i in a.intents
+                    ],
+                ),
+            )
+        adv_ids_by_file[filename] = ids
+        return ids
+
+    def _register_roles(filename: str) -> None:
+        rset = load_role_set(DEFAULT_CONTENT_DIR / "roles" / filename)
+        for r in rset.roles:
+            roles_by_id.setdefault(
+                r.id,
+                CatalogRoleInfo(
+                    id=r.id,
+                    name=r.name,
+                    description=r.description,
+                    preferred_faction=r.preferred_faction.value,
+                    passive_summary=r.passive_summary(),
+                ),
+            )
 
     rulesets: list[CatalogRulesetInfo] = []
     for rpath in sorted(rulesets_dir.glob("*.yaml")):
         cfg = load_ruleset(rpath)
+        _register_cards(cfg.cards_file or "core_set.yaml")
+        adv_ids = _register_adversaries(cfg.adversaries_file or "core_bosses.yaml")
+        _register_roles(cfg.roles_file or "core_roles.yaml")
+        default_adv = cfg.default_adversary_id or (adv_ids[0] if adv_ids else None)
         rulesets.append(
             CatalogRulesetInfo(
                 id=rpath.stem,
@@ -60,44 +116,20 @@ def build_catalog() -> CatalogResponse:
                 turn_order_module=cfg.turn_order_module,
                 coop_module=cfg.coop_module,
                 identity_module=cfg.identity_module,
+                phase_module=cfg.phase_module,
+                theme_id=cfg.theme_id,
                 default_players=cfg.num_players,
+                adversary_ids=list(adv_ids),
+                default_adversary_id=default_adv,
             )
         )
 
-    adversaries = [
-        CatalogAdversaryInfo(
-            id=a.id,
-            name=a.name,
-            base_hp=a.base_hp,
-            hp_per_player=a.hp_per_player,
-            escalation_interval=a.escalation_interval,
-            escalation_damage=a.escalation_damage,
-            intents=[
-                CatalogIntentInfo(id=i.id, name=i.name, summary=i.summary_text()) for i in a.intents
-            ],
-        )
-        for a in adv_set.adversaries
-    ]
-
-    roles = [
-        CatalogRoleInfo(
-            id=r.id,
-            name=r.name,
-            description=r.description,
-            preferred_faction=r.preferred_faction.value,
-            passive_summary=r.passive_summary(),
-        )
-        for r in role_set.roles
-    ]
-
-    cards = {c.id: _card_to_metadata(c) for c in card_set.cards}
-
     return CatalogResponse(
         rulesets=rulesets,
-        adversaries=adversaries,
-        roles=roles,
+        adversaries=list(adversaries_by_id.values()),
+        roles=list(roles_by_id.values()),
         policies=["support", "striker", "balanced", "coop", "random"],
-        cards=cards,
+        cards=cards_by_id,
     )
 
 
@@ -112,6 +144,11 @@ def _card_to_metadata(c: CardDef) -> CardMetadataView:
         defense=c.defense,
         tags=list(c.tags),
         primary_text=", ".join(_fmt_effect(e) for e in c.primary_effects),
+        phase_texts={
+            pid: ", ".join(_fmt_effect(e) for e in effs)
+            for pid, effs in c.phase_effects.items()
+            if effs
+        },
         ally_text=", ".join(_fmt_effect(e) for e in c.ally_effects),
         scrap_text=", ".join(_fmt_effect(e) for e in c.scrap_effects),
         summary_text=c.summary_text(),
@@ -258,22 +295,68 @@ class MatchSession:
             f"--adversary {self.adversary_id} --players {self.num_players}"
         )
 
+        phase_steps: list[PhaseStepView] = []
+        phase_name = ""
+        phase_description = ""
+        phase_duration: int | None = None
+        if self.bundle.phase_set is not None and ruleset.phase_module == "multi_phase":
+            for idx, pdef in enumerate(self.bundle.phase_set.phases):
+                if state.phase_completed_all or idx < state.phase_index:
+                    pstatus = "completed"
+                elif idx == state.phase_index:
+                    pstatus = "active"
+                else:
+                    pstatus = "upcoming"
+                target_prog = (
+                    pdef.target_progress(ruleset.num_players)
+                    if pdef.transition_kind.value == "progress_target"
+                    else 0
+                )
+                phase_steps.append(
+                    PhaseStepView(
+                        id=pdef.id,
+                        name=pdef.name,
+                        description=pdef.description,
+                        transition_kind=pdef.transition_kind.value,
+                        duration_rounds=pdef.duration_rounds,
+                        target_progress=target_prog,
+                        allow_market_buy=pdef.allow_market_buy,
+                        status=pstatus,
+                    )
+                )
+            cur_phase = self.bundle.phase_set.phases[state.phase_index]
+            phase_name = cur_phase.name
+            phase_description = cur_phase.description
+            phase_duration = cur_phase.duration_rounds
+
         return MatchView(
             match_id=self.match_id,
             seed=self.seed,
             ruleset_id=self.ruleset_id,
             ruleset_name=ruleset.name,
+            theme_id=ruleset.theme_id,
             economy_module=ruleset.economy_module,
             market_module=ruleset.market_module,
             cycling_module=ruleset.cycling_module,
             turn_order_module=ruleset.turn_order_module,
             coop_module=ruleset.coop_module,
             identity_module=ruleset.identity_module,
+            phase_module=ruleset.phase_module,
             cross_player_faction_synergy=bool(
                 ruleset.coop_params.get("cross_player_faction_synergy", True)
             ),
             round_num=state.round_num,
             max_rounds=ruleset.max_rounds,
+            phase_index=state.phase_index,
+            phase_id=state.phase_id,
+            phase_name=phase_name,
+            phase_description=phase_description,
+            phase_round=state.phase_round,
+            phase_duration_rounds=phase_duration,
+            phase_progress=state.phase_progress,
+            phase_target=state.phase_target,
+            allows_market_buy=engine.modules.phase.allows_market_buy(state, self.bundle.phase_set),
+            phases=phase_steps,
             active_actor=state.active_actor,
             active_player_id=active_pid,
             is_human_turn=human_turn,
@@ -429,23 +512,28 @@ class SessionManager:
             return session.to_view(new_events=[])
 
         target_groups = session.human_history[:-1]
-        self._replay_groups(session, target_groups)
+        self._replay_groups(session, target_groups, advance_to_human=True)
         return session.to_view(new_events=["Undid last action."])
 
     def restart(self, match_id: str) -> MatchView:
         """Reset match to round 1 with the exact same seed."""
         session = self._require(match_id)
-        self._replay_groups(session, [])
+        self._replay_groups(session, [], advance_to_human=False)
         return session.to_view(new_events=list(session.state.event_log))
 
-    def _replay_groups(self, session: MatchSession, groups: list[list[Action]]) -> None:
+    def _replay_groups(
+        self,
+        session: MatchSession,
+        groups: list[list[Action]],
+        *,
+        advance_to_human: bool = False,
+    ) -> None:
         state, rng = session.engine.init_game(seed=session.seed, record_log=True)
         session.state = state
         session.rng = rng
         session.human_history = []
 
-        for group in groups:
-            # Advance any AI turns that occurred prior to this human decision
+        def _advance_ai_turns() -> None:
             while state.status == "ongoing" and not session.is_human_turn():
                 ai_pid = state.active_player_index()
                 assert ai_pid is not None
@@ -455,9 +543,15 @@ class SessionManager:
                 )
                 session.engine.apply_action(state, chosen, rng)
 
+        for group in groups:
+            # Advance any AI turns that occurred prior to this human decision
+            _advance_ai_turns()
             for act in group:
                 session.engine.apply_action(state, act, rng)
             session.human_history.append(list(group))
+
+        if advance_to_human:
+            _advance_ai_turns()
 
         session.last_log_cursor = len(state.event_log)
 

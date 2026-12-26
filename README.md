@@ -27,10 +27,14 @@ uv pip install -e ".[dev,web]"
 # 6. Replay a single simulated game step by step
 .venv/bin/decksim replay --seed 7
 
-# 7. Play interactively in the terminal (you + an AI teammate)
-.venv/bin/decksim play --humans 1 --players 2 --ai-policy support
+# 7. Play interactively in the terminal (e.g., the 3-Act Heist with an AI teammate)
+.venv/bin/decksim play --ruleset grand_heist_coop --humans 1 --players 2 --ai-policy coop
 
-# 8. Launch the browser-based tabletop UI (http://127.0.0.1:8000)
+# 8. Simulate & balance-tune the 3-Act Heist
+.venv/bin/decksim sim --ruleset grand_heist_coop --games 300 --policy coop
+.venv/bin/decksim sim --ruleset grand_heist_coop --adversary high_roller_syndicate --games 300 --policy coop
+
+# 9. Launch the browser-based tabletop UI (http://127.0.0.1:8000)
 .venv/bin/decksim web
 ```
 
@@ -38,10 +42,13 @@ uv pip install -e ".[dev,web]"
 
 All game content and ruleset choices are data-driven under `content/`:
 
-- `content/cards/core_set.yaml` — Abstract cards across 4 literal factions (`offense`, `economy`, `utility`, `defense`) + `neutral` starters and role signature cards, supporting `primary_effects`, faction synergy (`ally_effects`), optional `scrap_effects`, and persistent `base` / `outpost` cards.
-- `content/adversaries/core_bosses.yaml` — Cooperative adversaries with cycling telegraphed intents, round/threat escalation, base sieges, market wipes, and deck clutter.
-- `content/roles/core_roles.yaml` — Asymmetric cooperative player roles (`Striker`, `Quartermaster`, `Tactician`, `Guardian`) with unique signature starter cards and passive triggers.
+- `content/cards/` — Scenario card packs (`core_set.yaml` for abstract mechanics across `offense`/`economy`/`utility`/`defense`; `heist_set.yaml` for the 3-act heist across `crew`/`tech`/`insider`/`escape` with `phase_effects`).
+- `content/adversaries/` — Cooperative adversaries (`core_bosses.yaml` and `heist_security.yaml`) with cycling telegraphed intents (optionally phase-scoped), round/threat escalation, base sieges, market wipes, and deck clutter.
+- `content/roles/` — Asymmetric cooperative player roles (`core_roles.yaml` and `heist_crew.yaml`: `Safecracker`, `The Fixer`, `The Grifter`, `Wheelman`) with unique signature starter cards and passive triggers.
+- `content/phases/` — Multi-phase scenario timelines (`grand_heist_phases.yaml`: **Act I: Prepare** → **Act II: The Heist** → **Act III: The Escape**).
 - `content/rulesets/` — Swappable rule module presets:
+  - `grand_heist_coop.yaml` (**The Grand Caper — 3-Phase Heist**: Multi-Phase progression + Asymmetric Crew Roles + Market Card Gifting)
+  - `grand_heist_pool_coop.yaml` (3-Phase Heist variant with Shared Cash Stash + No-Shuffle Discard Stacking + Turn-Order Deck)
   - `baseline_coop.yaml` (Play-Whole-Hand + 5-slot Rotating Trade Row + Standard Reshuffle + Sequential Turns + Direct Assist)
   - `fixed_supply_coop.yaml` (Fixed Supply Market with continuously available card piles)
   - `shared_pool_coop.yaml` (Shared Team Trade Pool + No-Shuffle Discard Stacking + Randomized Turn-Order Deck)

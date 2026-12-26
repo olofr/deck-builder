@@ -1,0 +1,39 @@
+name: Three-Act Grand Heist
+version: 0.1.0
+phases:
+  - id: prepare
+    name: "Act I: Prepare"
+    description: Four rounds to case the target, recruit crew specialists, acquire heist tech, and bribe insiders before the vault window opens. Half of your prep intel carries into Act II (up to 8).
+    transition_kind: fixed_rounds
+    duration_rounds: 4
+    allow_market_buy: true
+    carryover_progress_divisor: 2
+    carryover_progress_cap: 8
+    improvise_cover_cost: 0
+    improvise_cover_amount: 0
+    cool_threat_cost: 0
+    cool_threat_amount: 0
+
+  - id: heist
+    name: "Act II: The Heist"
+    description: You are inside the vault. The market is closed—unleash your recruited Tech, Crew, and Bribed Insiders to crack every security layer. Spend spare cash to improvise cover or cool heat.
+    transition_kind: progress_target
+    target_progress_base: 20
+    target_progress_per_player: 36
+    allow_market_buy: false
+    improvise_cover_cost: 3
+    improvise_cover_amount: 2
+    cool_threat_cost: 4
+    cool_threat_amount: 1
+
+  - id: escape
+    name: "Act III: The Escape"
+    description: The vault is open and alarms are wailing! Trigger your Escape vehicles, smoke screens, and crooked dispatchers to break the city perimeter and reach the safehouse.
+    transition_kind: progress_target
+    target_progress_base: 18
+    target_progress_per_player: 32
+    allow_market_buy: false
+    improvise_cover_cost: 3
+    improvise_cover_amount: 2
+    cool_threat_cost: 4
+    cool_threat_amount: 1

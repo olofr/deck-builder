@@ -48,6 +48,14 @@
   --fac-defense-bg: #e1f0e7;
   --fac-neutral: #5d574e;
   --fac-neutral-bg: #ece7dc;
+  --fac-crew: #8f3c2d;
+  --fac-crew-bg: #f6e3de;
+  --fac-tech: #235d7a;
+  --fac-tech-bg: #dfedf4;
+  --fac-insider: #8d6114;
+  --fac-insider-bg: #f7ebd2;
+  --fac-escape: #2b644b;
+  --fac-escape-bg: #dff0e6;
 
   /* Typography */
   --font-display: "Fraunces", Georgia, "Times New Roman", serif;
@@ -630,6 +638,22 @@ kbd {
   background: var(--fac-neutral-bg);
   color: var(--fac-neutral);
 }
+.fac-crew {
+  background: var(--fac-crew-bg);
+  color: var(--fac-crew);
+}
+.fac-tech {
+  background: var(--fac-tech-bg);
+  color: var(--fac-tech);
+}
+.fac-insider {
+  background: var(--fac-insider-bg);
+  color: var(--fac-insider);
+}
+.fac-escape {
+  background: var(--fac-escape-bg);
+  color: var(--fac-escape);
+}
 
 .type-chip {
   display: inline-block;
@@ -683,6 +707,22 @@ kbd {
 .card-primary {
   font-weight: 600;
   color: var(--ink-primary);
+}
+
+.card-phase-bonus {
+  font-size: 0.73rem;
+  color: var(--ink-secondary);
+  padding: 0.14rem 0.42rem;
+  border-left: 2px solid var(--border-subtle);
+  background: var(--surface-muted);
+  border-radius: 0 4px 4px 0;
+}
+
+.card-phase-bonus.active-phase {
+  color: #1f4c5c;
+  background: #e4f0f3;
+  border-left-color: var(--action-primary);
+  font-weight: 700;
 }
 
 .card-ally {
@@ -1160,8 +1200,145 @@ kbd {
   box-shadow: 0 10px 26px rgba(31, 28, 24, 0.25);
 }
 
+/* Multi-Phase Heist Stepper */
+.phase-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  padding: 0.8rem 1.05rem;
+}
+
+.phase-stepper {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.55rem;
+}
+
+.phase-step {
+  display: flex;
+  flex-direction: column;
+  gap: 0.16rem;
+  padding: 0.5rem 0.7rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-muted);
+  color: var(--ink-secondary);
+}
+
+.phase-step.active {
+  background: var(--surface-card);
+  border-color: var(--action-primary);
+  color: var(--ink-primary);
+}
+
+.phase-step.completed {
+  background: var(--tone-victory-bg);
+  border-color: rgba(45, 106, 79, 0.35);
+  color: var(--tone-victory);
+}
+
+.phase-step-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+}
+
+.phase-step-name {
+  font-family: var(--font-display);
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.phase-step-badge {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 0.08rem 0.42rem;
+  border-radius: 999px;
+  background: var(--surface-inset);
+  color: var(--ink-secondary);
+}
+
+.phase-step.active .phase-step-badge {
+  background: var(--action-primary);
+  color: #fffdf8;
+}
+
+.phase-step.completed .phase-step-badge {
+  background: rgba(45, 106, 79, 0.16);
+  color: var(--tone-victory);
+}
+
+.phase-step-meta {
+  font-size: 0.74rem;
+  font-family: var(--font-mono);
+  color: var(--ink-muted);
+}
+
+.phase-step.active .phase-step-meta {
+  color: var(--ink-secondary);
+}
+
+.phase-active-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.85rem;
+  flex-wrap: wrap;
+}
+
+.phase-active-desc {
+  margin: 0;
+  font-size: 0.81rem;
+  color: var(--ink-secondary);
+  flex: 1 1 360px;
+}
+
+.phase-progress-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 220px;
+}
+
+.phase-progress-label {
+  display: flex;
+  justify-content: space-between;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--ink-primary);
+}
+
+.meter-phase {
+  background: var(--action-primary);
+}
+
+.market-closed-banner {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  padding: 0.7rem 0.95rem;
+  border-radius: var(--radius-md);
+  background: var(--surface-muted);
+  border: 1px dashed var(--border-strong);
+  color: var(--ink-secondary);
+  font-size: 0.83rem;
+}
+
+.market-closed-banner strong {
+  color: var(--ink-primary);
+}
+
 @media (max-width: 960px) {
-  .status-band {
+  .status-band,
+  .phase-stepper {
     grid-template-columns: 1fr;
   }
   .log-drawer {

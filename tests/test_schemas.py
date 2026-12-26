@@ -6,10 +6,12 @@ import pytest
 from pydantic import ValidationError
 
 from deck_builder.content.loader import (
+    DEFAULT_CONTENT_DIR,
     apply_card_overrides,
     load_adversary_set,
     load_bundle,
     load_card_set,
+    load_phase_set,
     load_role_set,
     load_ruleset,
 )
@@ -18,6 +20,9 @@ from deck_builder.schemas import (
     CardSetDef,
     CardType,
     Faction,
+    PhaseDef,
+    PhaseSetDef,
+    PhaseTransitionKind,
     RoleDef,
     RoleSetDef,
     RoleTrigger,
@@ -97,3 +102,34 @@ def test_load_role_set_and_constraints() -> None:
     sample = role_set.roles[0]
     with pytest.raises(ValidationError):
         RoleSetDef(name="Dup", roles=[sample, sample])
+
+
+def test_phase_set_and_heist_bundle_loading() -> None:
+    phase_set = load_phase_set(DEFAULT_CONTENT_DIR / "phases" / "grand_heist_phases.yaml")
+    assert [p.id for p in phase_set.phases] == ["prepare", "heist", "escape"]
+    assert phase_set.phases[0].transition_kind == PhaseTransitionKind.FIXED_ROUNDS
+    assert phase_set.phases[0].allow_market_buy is True
+    assert phase_set.phases[1].allow_market_buy is False
+    assert phase_set.phases[2].allow_market_buy is False
+
+    # fixed_rounds phase without duration_rounds must fail
+    with pytest.raises(ValidationError):
+        PhaseDef(id="bad_fixed", name="Bad", transition_kind=PhaseTransitionKind.FIXED_ROUNDS)
+    # progress_target phase without positive target must fail
+    with pytest.raises(ValidationError):
+        PhaseDef(id="bad_prog", name="Bad", transition_kind=PhaseTransitionKind.PROGRESS_TARGET)
+    # duplicate phase IDs must fail
+    p0 = phase_set.phases[0]
+    with pytest.raises(ValidationError):
+        PhaseSetDef(name="Dup", phases=[p0, p0])
+
+    bundle = load_bundle(ruleset="grand_heist_coop", num_players=2)
+    assert bundle.ruleset.phase_module == "multi_phase"
+    assert bundle.ruleset.theme_id == "heist"
+    assert bundle.adversary.id == "grand_vault_security"
+    assert bundle.phase_set is not None
+    assert len(bundle.card_set.cards) >= 25
+    assert bundle.role_set is not None
+    assert {"role_safecracker", "role_fixer", "role_grifter", "role_wheelman"} == set(
+        bundle.role_set.by_id().keys()
+    )

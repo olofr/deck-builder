@@ -124,6 +124,12 @@ class GameState:
     event_log: list[str] = field(default_factory=list)
     telemetry: GameTelemetry = field(default_factory=GameTelemetry)
     turn_offered_recorded: set[str] = field(default_factory=set)
+    phase_index: int = 0
+    phase_id: str = ""
+    phase_round: int = 1
+    phase_progress: int = 0
+    phase_target: int = 0
+    phase_completed_all: bool = False
 
     def allocate_card(self, card_id: str) -> CardInstance:
         uid = self.next_uid
@@ -132,7 +138,10 @@ class GameState:
 
     def log(self, message: str) -> None:
         if self.record_log:
-            self.event_log.append(f"[R{self.round_num} {self.active_actor}] {message}")
+            phase_prefix = f" {self.phase_id.upper()}" if self.phase_id else ""
+            self.event_log.append(
+                f"[R{self.round_num}{phase_prefix} {self.active_actor}] {message}"
+            )
 
     def active_player_index(self) -> int | None:
         if self.active_actor.startswith("P"):
@@ -150,6 +159,12 @@ class GameState:
         return {
             "seed": self.seed,
             "round_num": self.round_num,
+            "phase_index": self.phase_index,
+            "phase_id": self.phase_id,
+            "phase_round": self.phase_round,
+            "phase_progress": self.phase_progress,
+            "phase_target": self.phase_target,
+            "phase_completed_all": self.phase_completed_all,
             "turn_queue": list(self.turn_queue),
             "active_actor": self.active_actor,
             "team_hp": self.team_hp,

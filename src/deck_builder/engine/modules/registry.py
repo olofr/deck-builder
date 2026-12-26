@@ -26,6 +26,11 @@ from deck_builder.engine.modules.identity import (
     SymmetricIdentity,
 )
 from deck_builder.engine.modules.market import FixedSupplyMarket, MarketModule, TradeRowMarket
+from deck_builder.engine.modules.phase import (
+    MultiPhaseProgression,
+    PhaseModule,
+    SingleStagePhase,
+)
 from deck_builder.engine.modules.turn_order import (
     SequentialTurnOrder,
     TurnOrderDeck,
@@ -64,6 +69,11 @@ IDENTITY_REGISTRY: dict[str, IdentityModule] = {
     "asymmetric_roles": AsymmetricRolesIdentity(),
 }
 
+PHASE_REGISTRY: dict[str, PhaseModule] = {
+    "single_stage": SingleStagePhase(),
+    "multi_phase": MultiPhaseProgression(),
+}
+
 
 @dataclass(frozen=True, slots=True)
 class ModuleSet:
@@ -73,6 +83,7 @@ class ModuleSet:
     turn_order: TurnOrderModule
     coop: CoopModule
     identity: IdentityModule
+    phase: PhaseModule
 
 
 def resolve_modules(ruleset: RulesetConfig) -> ModuleSet:
@@ -83,4 +94,5 @@ def resolve_modules(ruleset: RulesetConfig) -> ModuleSet:
         turn_order=TURN_ORDER_REGISTRY[ruleset.turn_order_module],
         coop=COOP_REGISTRY[ruleset.coop_module],
         identity=IDENTITY_REGISTRY[ruleset.identity_module],
+        phase=PHASE_REGISTRY[ruleset.phase_module],
     )

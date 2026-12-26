@@ -115,7 +115,15 @@ class HeuristicAgent(Agent):
             if best_score >= self.weights.buy_threshold:
                 return best_buy
 
-        # 4. Activate scrap abilities when lethal, late-game, or weak starter/explorer card
+        # 4. Spend spare Trade on phase improvised actions (Cool Heat / Bribe Cover) when market is closed
+        cool_actions = [a for a in legal_actions if a.action_type == ActionType.COOL_HEAT]
+        if cool_actions and state.adversary.threat >= 4:
+            return cool_actions[0]
+        bribe_actions = [a for a in legal_actions if a.action_type == ActionType.BRIBE_COVER]
+        if bribe_actions:
+            return bribe_actions[0]
+
+        # 5. Activate scrap abilities when lethal, late-game, or weak starter/explorer card
         scrap_actions = [a for a in legal_actions if a.action_type == ActionType.ACTIVATE_SCRAP]
         if scrap_actions:
             for act in scrap_actions:
@@ -123,7 +131,7 @@ class HeuristicAgent(Agent):
                 if self._should_scrap(state, cdef):
                     return act
 
-        # 5. Deposit leftover Trade into shared pool (if enabled) before ending turn
+        # 6. Deposit leftover Trade into shared pool (if enabled) before ending turn
         deposit_actions = [a for a in legal_actions if a.action_type == ActionType.DEPOSIT_TRADE]
         if deposit_actions and player.trade > 0:
             return deposit_actions[0]
@@ -168,16 +176,19 @@ class HeuristicAgent(Agent):
         if eff.kind == EffectKind.CONTRIBUTE_COMBAT_POOL:
             return eff.amount * w.combat
         if eff.kind == EffectKind.REDUCE_THREAT:
-            return eff.amount * w.threat * (1.6 if state.adversary.threat >= 6 else 0.8)
+            return eff.amount * w.threat * (1.6 if state.adversary.threat >= 5 else 0.85)
         if eff.kind == EffectKind.GAIN_ENERGY:
             return eff.amount * 2.0
         return 0.0
 
     def _score_play(self, state: GameState, player: PlayerState, cdef: CardDef) -> float:
         is_early = state.round_num <= 6
-        score = sum(self._score_effect(state, e, is_early) for e in cdef.primary_effects)
+        effects = list(cdef.primary_effects)
+        if state.phase_id and state.phase_id in cdef.phase_effects:
+            effects.extend(cdef.phase_effects[state.phase_id])
+        score = sum(self._score_effect(state, e, is_early) for e in effects)
         # Prefer playing draw/energy cards first so we see full hand before energy runs out
-        if any(e.kind in (EffectKind.DRAW, EffectKind.GAIN_ENERGY) for e in cdef.primary_effects):
+        if any(e.kind in (EffectKind.DRAW, EffectKind.GAIN_ENERGY) for e in effects):
             score += 5.0
         if cdef.card_type in (CardType.BASE, CardType.OUTPOST):
             score += 3.0
@@ -208,8 +219,13 @@ class HeuristicAgent(Agent):
         cards_by_id: dict[str, CardDef],
     ) -> float:
         w = self.weights
-        is_early = state.round_num <= 6
+        is_early = state.round_num <= 6 and state.phase_id in ("", "prepare")
         val = sum(self._score_effect(state, e, is_early) for e in cdef.primary_effects)
+
+        # Value phase-specific payoffs so bots recruit Heist Tech & Escape Gear during Prepare
+        for phase_id, peffs in cdef.phase_effects.items():
+            weight = 0.55 if phase_id == "prepare" else 0.72
+            val += weight * sum(self._score_effect(state, e, phase_id == "prepare") for e in peffs)
 
         same_faction = (
             self._deck_faction_counts(player, cards_by_id).get(cdef.faction, 0)
@@ -227,9 +243,13 @@ class HeuristicAgent(Agent):
             "role_quartermaster": Faction.ECONOMY,
             "role_tactician": Faction.UTILITY,
             "role_guardian": Faction.DEFENSE,
+            "role_safecracker": Faction.TECH,
+            "role_fixer": Faction.INSIDER,
+            "role_grifter": Faction.CREW,
+            "role_wheelman": Faction.ESCAPE,
         }
         if player.role_id and role_faction_map.get(player.role_id) == cdef.faction:
-            val += 1.4
+            val += 1.5
 
         if cdef.scrap_effects:
             val += 0.35 * sum(self._score_effect(state, e, False) for e in cdef.scrap_effects)
@@ -258,8 +278,16 @@ class HeuristicAgent(Agent):
         return any(player.trade < cards_by_id[cid].cost <= max_possible for cid in visible)
 
     def _should_scrap(self, state: GameState, cdef: CardDef) -> bool:
-        # Always scrap if it secures lethal damage
         scrap_combat = sum(e.amount for e in cdef.scrap_effects if e.kind == EffectKind.GAIN_COMBAT)
+        # Always scrap if it secures lethal / phase completion
+        if state.phase_id:
+            remaining_target = max(0, state.phase_target - state.phase_progress)
+            if remaining_target > 0 and scrap_combat >= remaining_target:
+                return True
+            # Burn basic phones/low-cost cards during Heist or Escape when market is closed
+            if state.phase_id != "prepare" and cdef.cost <= 2 and scrap_combat > 0:
+                return True
+            return False
         if scrap_combat >= state.adversary.hp:
             return True
         # Otherwise scrap low-cost economy/basic cards once past early-game ramp

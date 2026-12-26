@@ -16,6 +16,8 @@ ALL_RULESETS = [
     "energy_gated_coop",
     "asymmetric_roles_coop",
     "asymmetric_gifting_coop",
+    "grand_heist_coop",
+    "grand_heist_pool_coop",
 ]
 
 
@@ -42,6 +44,7 @@ def test_invariant_fuzzing_all_rulesets(ruleset: str, policy: str) -> None:
         assert res.rounds >= 1
         assert res.end_reason in (
             "adversary_defeated",
+            "all_phases_completed",
             "team_hp_depleted",
             "threat_maxed",
             "max_rounds_exceeded",
@@ -49,8 +52,9 @@ def test_invariant_fuzzing_all_rulesets(ruleset: str, policy: str) -> None:
 
 
 @pytest.mark.parametrize("num_players", [1, 2, 3, 4])
-def test_player_count_scaling_invariants(num_players: int) -> None:
-    bundle = load_bundle(ruleset="baseline_coop", num_players=num_players)
+@pytest.mark.parametrize("ruleset", ["baseline_coop", "grand_heist_coop"])
+def test_player_count_scaling_invariants(num_players: int, ruleset: str) -> None:
+    bundle = load_bundle(ruleset=ruleset, num_players=num_players)
     engine = GameEngine(bundle)
     agents = build_agent_team("coop", num_players)
     for seed in range(10):

@@ -130,7 +130,11 @@ def run_parameter_sweep(
     for val in values:
         new_cards = apply_card_overrides(base_bundle.card_set, [f"{card_id}:{field}={val}"])
         new_hash = compute_content_hash(
-            new_cards, base_bundle.adversary, base_bundle.ruleset, base_bundle.role_set
+            new_cards,
+            base_bundle.adversary,
+            base_bundle.ruleset,
+            base_bundle.role_set,
+            base_bundle.phase_set,
         )
         bundle = ContentBundle(
             card_set=new_cards,
@@ -138,6 +142,7 @@ def run_parameter_sweep(
             ruleset=base_bundle.ruleset,
             content_hash=new_hash,
             role_set=base_bundle.role_set,
+            phase_set=base_bundle.phase_set,
         )
         t0 = time.perf_counter()
         results = run_batch(

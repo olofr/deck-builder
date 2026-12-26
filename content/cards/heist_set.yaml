@@ -1,0 +1,672 @@
+name: Grand Caper Heist Set
+version: 0.1.0
+always_available_card_id: heist_burner_phone
+starter_deck:
+  heist_dirty_cash: 7
+  heist_casing_notes: 2
+  heist_earpiece: 1
+
+cards:
+  # --- Neutral Starters, Always-Available Basic & Clutter ---
+  - id: heist_dirty_cash
+    name: Petty Cash
+    faction: neutral
+    card_type: action
+    cost: 0
+    play_cost: 0
+    tags: [starter, economy]
+    primary_effects:
+      - kind: gain_trade
+        amount: 1
+
+  - id: heist_casing_notes
+    name: Casing Notes
+    faction: neutral
+    card_type: action
+    cost: 0
+    play_cost: 1
+    tags: [starter, attack]
+    primary_effects:
+      - kind: gain_combat
+        amount: 1
+    phase_effects:
+      prepare:
+        - kind: gain_trade
+          amount: 1
+
+  - id: heist_earpiece
+    name: Two-Way Earpiece
+    faction: neutral
+    card_type: action
+    cost: 0
+    play_cost: 1
+    tags: [starter, assist, defense]
+    primary_effects:
+      - kind: gain_shield
+        amount: 1
+      - kind: ally_trade
+        amount: 1
+        target: ally
+
+  - id: heist_burner_phone
+    name: Burner Phone
+    faction: neutral
+    card_type: action
+    cost: 2
+    play_cost: 1
+    copies_in_market: 0
+    tags: [basic, economy, scrap]
+    primary_effects:
+      - kind: gain_trade
+        amount: 2
+    scrap_effects:
+      - kind: gain_combat
+        amount: 3
+
+  - id: heist_loose_end
+    name: Loose End
+    faction: neutral
+    card_type: clutter
+    cost: 0
+    play_cost: 1
+    copies_in_market: 0
+    tags: [clutter]
+    primary_effects: []
+
+  # --- Asymmetric Crew Role Signature Starter Cards (never in market) ---
+  - id: heist_stethoscope_rig
+    name: Dial Stethoscope
+    faction: tech
+    card_type: action
+    cost: 0
+    play_cost: 1
+    copies_in_market: 0
+    tags: [starter, role, tech]
+    primary_effects:
+      - kind: gain_combat
+        amount: 1
+    phase_effects:
+      heist:
+        - kind: gain_combat
+          amount: 3
+    ally_effects:
+      - kind: draw
+        amount: 1
+
+  - id: heist_black_book
+    name: Little Black Book
+    faction: insider
+    card_type: action
+    cost: 0
+    play_cost: 1
+    copies_in_market: 0
+    tags: [starter, role, insider, assist]
+    primary_effects:
+      - kind: gain_trade
+        amount: 2
+      - kind: ally_trade
+        amount: 1
+        target: ally
+    phase_effects:
+      prepare:
+        - kind: gain_trade
+          amount: 1
+    ally_effects:
+      - kind: reduce_threat
+        amount: 1
+        target: adversary
+
+  - id: heist_velvet_alibi
+    name: Velvet Alibi
+    faction: crew
+    card_type: action
+    cost: 0
+    play_cost: 1
+    copies_in_market: 0
+    tags: [starter, role, crew, draw, assist]
+    primary_effects:
+      - kind: draw
+        amount: 1
+      - kind: ally_draw
+        amount: 1
+        target: ally
+    phase_effects:
+      heist:
+        - kind: gain_shield
+          amount: 2
+    ally_effects:
+      - kind: scrap_hand_or_discard
+        amount: 1
+
+  - id: heist_tuned_ignition
+    name: Hotwired Keys
+    faction: escape
+    card_type: action
+    cost: 0
+    play_cost: 1
+    copies_in_market: 0
+    tags: [starter, role, escape, defense]
+    primary_effects:
+      - kind: gain_shield
+        amount: 2
+    phase_effects:
+      escape:
+        - kind: gain_combat
+          amount: 4
+    ally_effects:
+      - kind: draw
+        amount: 1
+
+  # --- INSIDER (Bribed People on the Inside: Cash, Persistent Contacts, Heat Control) ---
+  - id: insider_valet
+    name: Bribed Valet
+    faction: insider
+    card_type: action
+    cost: 1
+    play_cost: 0
+    copies_in_market: 3
+    tags: [economy, insider, scrap]
+    primary_effects:
+      - kind: gain_trade
+        amount: 2
+    phase_effects:
+      prepare:
+        - kind: gain_trade
+          amount: 1
+      escape:
+        - kind: gain_combat
+          amount: 2
+    ally_effects:
+      - kind: gain_trade
+        amount: 2
+    scrap_effects:
+      - kind: gain_shield
+        amount: 3
+
+  - id: insider_waiter
+    name: Floor Waiter
+    faction: insider
+    card_type: action
+    cost: 2
+    play_cost: 1
+    copies_in_market: 3
+    tags: [economy, heal, thin, insider]
+    primary_effects:
+      - kind: gain_trade
+        amount: 2
+      - kind: heal_team
+        amount: 2
+        target: team
+    phase_effects:
+      prepare:
+        - kind: scrap_hand_or_discard
+          amount: 1
+    ally_effects:
+      - kind: gain_shield
+        amount: 3
+
+  - id: insider_guard
+    name: Night Watchman
+    faction: insider
+    card_type: outpost
+    cost: 3
+    play_cost: 1
+    defense: 5
+    copies_in_market: 3
+    tags: [outpost, defense, insider]
+    primary_effects:
+      - kind: gain_shield
+        amount: 2
+    phase_effects:
+      heist:
+        - kind: gain_combat
+          amount: 2
+    ally_effects:
+      - kind: reduce_threat
+        amount: 1
+        target: adversary
+
+  - id: insider_clerk
+    name: Vault Clerk
+    faction: insider
+    card_type: action
+    cost: 3
+    play_cost: 1
+    copies_in_market: 3
+    tags: [economy, assist, insider]
+    primary_effects:
+      - kind: gain_trade
+        amount: 3
+      - kind: ally_trade
+        amount: 1
+        target: ally
+    phase_effects:
+      heist:
+        - kind: gain_combat
+          amount: 2
+    ally_effects:
+      - kind: draw
+        amount: 1
+
+  - id: insider_dispatcher
+    name: Corrupt Dispatcher
+    faction: insider
+    card_type: outpost
+    cost: 5
+    play_cost: 2
+    defense: 6
+    copies_in_market: 2
+    tags: [outpost, threat, insider, escape]
+    primary_effects:
+      - kind: gain_shield
+        amount: 2
+      - kind: reduce_threat
+        amount: 1
+        target: adversary
+    phase_effects:
+      escape:
+        - kind: gain_combat
+          amount: 3
+    ally_effects:
+      - kind: heal_team
+        amount: 2
+        target: team
+
+  # --- TECH (Gadgets, Vault Breakers, Persistent Surveillance Rigs) ---
+  - id: tech_lockpicks
+    name: Titanium Picks
+    faction: tech
+    card_type: action
+    cost: 2
+    play_cost: 1
+    copies_in_market: 3
+    tags: [attack, tech]
+    primary_effects:
+      - kind: gain_combat
+        amount: 2
+    phase_effects:
+      heist:
+        - kind: gain_combat
+          amount: 3
+    ally_effects:
+      - kind: gain_combat
+        amount: 2
+
+  - id: tech_blueprint
+    name: Vault Blueprints
+    faction: tech
+    card_type: action
+    cost: 2
+    play_cost: 1
+    copies_in_market: 3
+    tags: [thin, draw, tech]
+    primary_effects:
+      - kind: gain_trade
+        amount: 1
+      - kind: scrap_hand_or_discard
+        amount: 1
+    phase_effects:
+      prepare:
+        - kind: draw
+          amount: 1
+      heist:
+        - kind: gain_combat
+          amount: 2
+    ally_effects:
+      - kind: ally_draw
+        amount: 1
+        target: ally
+
+  - id: tech_loop_camera
+    name: Looped CCTV Tape
+    faction: tech
+    card_type: action
+    cost: 3
+    play_cost: 1
+    copies_in_market: 3
+    tags: [defense, threat, tech]
+    primary_effects:
+      - kind: gain_shield
+        amount: 3
+      - kind: reduce_threat
+        amount: 1
+        target: adversary
+    phase_effects:
+      heist:
+        - kind: gain_combat
+          amount: 2
+    ally_effects:
+      - kind: gain_shield
+        amount: 2
+
+  - id: tech_jammer
+    name: Signal Jammer
+    faction: tech
+    card_type: base
+    cost: 4
+    play_cost: 2
+    defense: 5
+    copies_in_market: 2
+    tags: [base, tech, threat]
+    primary_effects:
+      - kind: gain_shield
+        amount: 2
+      - kind: gain_trade
+        amount: 1
+    phase_effects:
+      heist:
+        - kind: gain_combat
+          amount: 3
+        - kind: reduce_threat
+          amount: 1
+          target: adversary
+    ally_effects:
+      - kind: draw
+        amount: 1
+
+  - id: tech_wiretap
+    name: Switchboard Wiretap
+    faction: tech
+    card_type: base
+    cost: 3
+    play_cost: 2
+    defense: 5
+    copies_in_market: 2
+    tags: [base, draw, tech]
+    primary_effects:
+      - kind: draw
+        amount: 1
+      - kind: gain_trade
+        amount: 1
+    phase_effects:
+      heist:
+        - kind: gain_combat
+          amount: 2
+    ally_effects:
+      - kind: scrap_hand_or_discard
+        amount: 1
+
+  - id: tech_thermal_lance
+    name: Thermal Lance
+    faction: tech
+    card_type: action
+    cost: 6
+    play_cost: 2
+    copies_in_market: 2
+    tags: [attack, tech, scrap, finisher]
+    primary_effects:
+      - kind: gain_combat
+        amount: 4
+    phase_effects:
+      heist:
+        - kind: gain_combat
+          amount: 6
+    ally_effects:
+      - kind: draw
+        amount: 1
+    scrap_effects:
+      - kind: gain_combat
+        amount: 4
+
+  # --- CREW (Recruited Specialists & Versatile Operators) ---
+  - id: crew_pickpocket
+    name: Sleight-of-Hand
+    faction: crew
+    card_type: action
+    cost: 1
+    play_cost: 1
+    copies_in_market: 3
+    tags: [economy, attack, crew]
+    primary_effects:
+      - kind: gain_trade
+        amount: 1
+      - kind: gain_combat
+        amount: 2
+    phase_effects:
+      prepare:
+        - kind: gain_trade
+          amount: 1
+    ally_effects:
+      - kind: draw
+        amount: 1
+
+  - id: crew_acrobat
+    name: Laser Acrobat
+    faction: crew
+    card_type: action
+    cost: 3
+    play_cost: 1
+    copies_in_market: 3
+    tags: [attack, defense, crew]
+    primary_effects:
+      - kind: gain_combat
+        amount: 3
+      - kind: gain_shield
+        amount: 2
+    phase_effects:
+      heist:
+        - kind: gain_combat
+          amount: 3
+    ally_effects:
+      - kind: gain_combat
+        amount: 2
+
+  - id: crew_forger
+    name: Master Forger
+    faction: crew
+    card_type: action
+    cost: 4
+    play_cost: 1
+    copies_in_market: 2
+    tags: [draw, assist, crew]
+    primary_effects:
+      - kind: gain_trade
+        amount: 2
+      - kind: draw
+        amount: 1
+      - kind: ally_draw
+        amount: 1
+        target: ally
+    phase_effects:
+      prepare:
+        - kind: scrap_hand_or_discard
+          amount: 1
+      escape:
+        - kind: gain_combat
+          amount: 3
+    ally_effects:
+      - kind: reduce_threat
+        amount: 1
+        target: adversary
+
+  - id: crew_muscle
+    name: Heavy Enforcer
+    faction: crew
+    card_type: action
+    cost: 4
+    play_cost: 2
+    copies_in_market: 2
+    tags: [attack, defense, crew]
+    primary_effects:
+      - kind: gain_combat
+        amount: 4
+      - kind: gain_shield
+        amount: 3
+    phase_effects:
+      escape:
+        - kind: gain_shield
+          amount: 2
+    ally_effects:
+      - kind: gain_combat
+        amount: 3
+
+  - id: crew_mastermind
+    name: The Mastermind
+    faction: crew
+    card_type: action
+    cost: 7
+    play_cost: 3
+    copies_in_market: 1
+    tags: [attack, draw, assist, crew, finisher]
+    primary_effects:
+      - kind: gain_combat
+        amount: 5
+      - kind: ally_combat
+        amount: 2
+        target: ally
+      - kind: draw
+        amount: 1
+    phase_effects:
+      heist:
+        - kind: gain_combat
+          amount: 4
+      escape:
+        - kind: gain_combat
+          amount: 4
+    ally_effects:
+      - kind: ally_draw
+        amount: 1
+        target: ally
+
+  # --- ESCAPE (Getaway Vehicles, Smoke Screens, Clean Exits) ---
+  - id: escape_alley_map
+    name: Back-Alley Routes
+    faction: escape
+    card_type: action
+    cost: 1
+    play_cost: 1
+    copies_in_market: 3
+    tags: [defense, escape]
+    primary_effects:
+      - kind: gain_trade
+        amount: 1
+      - kind: gain_shield
+        amount: 2
+    phase_effects:
+      escape:
+        - kind: gain_combat
+          amount: 3
+    ally_effects:
+      - kind: draw
+        amount: 1
+
+  - id: escape_smoke
+    name: Smoke Canister
+    faction: escape
+    card_type: action
+    cost: 2
+    play_cost: 1
+    copies_in_market: 3
+    tags: [defense, escape, scrap]
+    primary_effects:
+      - kind: gain_shield
+        amount: 4
+    phase_effects:
+      escape:
+        - kind: gain_combat
+          amount: 3
+        - kind: reduce_threat
+          amount: 1
+          target: adversary
+    ally_effects:
+      - kind: heal_team
+        amount: 2
+        target: team
+    scrap_effects:
+      - kind: gain_combat
+        amount: 3
+
+  - id: escape_passports
+    name: Forged Passports
+    faction: escape
+    card_type: action
+    cost: 3
+    play_cost: 1
+    copies_in_market: 3
+    tags: [economy, threat, escape]
+    primary_effects:
+      - kind: gain_trade
+        amount: 2
+      - kind: reduce_threat
+        amount: 1
+        target: adversary
+    phase_effects:
+      escape:
+        - kind: gain_combat
+          amount: 4
+    ally_effects:
+      - kind: ally_trade
+        amount: 1
+        target: ally
+
+  - id: escape_sedan
+    name: Getaway Sedan
+    faction: escape
+    card_type: base
+    cost: 4
+    play_cost: 2
+    defense: 5
+    copies_in_market: 2
+    tags: [base, escape]
+    primary_effects:
+      - kind: gain_combat
+        amount: 2
+    phase_effects:
+      prepare:
+        - kind: gain_trade
+          amount: 1
+      escape:
+        - kind: gain_combat
+          amount: 4
+    ally_effects:
+      - kind: gain_shield
+        amount: 3
+
+  - id: escape_decoy_van
+    name: Decoy Laundry Van
+    faction: escape
+    card_type: outpost
+    cost: 5
+    play_cost: 2
+    defense: 5
+    copies_in_market: 2
+    tags: [outpost, defense, heal, escape]
+    primary_effects:
+      - kind: gain_shield
+        amount: 3
+      - kind: heal_team
+        amount: 2
+        target: team
+    phase_effects:
+      escape:
+        - kind: gain_combat
+          amount: 4
+    ally_effects:
+      - kind: reduce_threat
+        amount: 1
+        target: adversary
+
+  - id: escape_chopper
+    name: Rooftop Chopper
+    faction: escape
+    card_type: action
+    cost: 6
+    play_cost: 2
+    copies_in_market: 1
+    tags: [attack, defense, threat, escape, finisher]
+    primary_effects:
+      - kind: gain_combat
+        amount: 4
+      - kind: gain_shield
+        amount: 4
+    phase_effects:
+      escape:
+        - kind: gain_combat
+          amount: 7
+        - kind: reduce_threat
+          amount: 2
+          target: adversary
+    ally_effects:
+      - kind: ally_draw
+        amount: 1
+        target: ally
